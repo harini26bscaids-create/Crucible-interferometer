@@ -30,6 +30,7 @@
       loadingPercent: document.getElementById('loading-percent'),
       loadingModules: document.getElementById('loading-modules'),
       menuScreen: document.getElementById('menu-screen'),
+      menuLevels: document.getElementById('menu-levels'),
       pauseScreen: document.getElementById('pause-screen'),
       failScreen: document.getElementById('fail-screen'),
       failReason: document.getElementById('fail-reason'),
@@ -49,6 +50,7 @@
       hudInstructionsPanel: document.getElementById('hud-instructions-panel'),
       hudInstructions: document.getElementById('hud-instructions'),
       btnStart: document.getElementById('btn-start'),
+      btnResetProgress: document.getElementById('btn-reset-progress'),
       btnHudReset: document.getElementById('btn-hud-reset'),
       btnPause: document.getElementById('btn-pause'),
       btnResume: document.getElementById('btn-resume'),
@@ -84,6 +86,11 @@
       if (els.btnStart) {
         els.btnStart.addEventListener('click', () => {
           if (callbacks.onStart) callbacks.onStart();
+        });
+      }
+      if (els.btnResetProgress) {
+        els.btnResetProgress.addEventListener('click', () => {
+          if (callbacks.onResetProgress) callbacks.onResetProgress();
         });
       }
       if (els.btnHudReset) {
@@ -196,6 +203,47 @@
       if (els.failScreen) els.failScreen.hidden = state !== GameState.FAILED;
       if (els.winScreen) els.winScreen.hidden = state !== GameState.COMPLETED;
       els.hud.hidden = state === GameState.MENU;
+    }
+
+    function renderLevelSelector(levelList, progState) {
+      if (!els.menuLevels) return;
+      els.menuLevels.innerHTML = '';
+      const highest = progState ? progState.highestUnlockedIndex : 0;
+      const current = progState ? progState.currentIndex : 0;
+      const completed = new Set((progState && progState.completedIds) || []);
+
+      for (let i = 0; i < levelList.length; i += 1) {
+        const lvl = levelList[i];
+        const unlocked = i <= highest;
+        const cleared = completed.has(lvl.id);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'level-row';
+        if (i === current) btn.classList.add('is-selected');
+        if (cleared) btn.classList.add('is-cleared');
+        btn.disabled = !unlocked;
+
+        const nameSpan = document.createElement('span');
+        nameSpan.textContent = lvl.name;
+
+        const statusSpan = document.createElement('span');
+        statusSpan.className = 'level-status';
+        statusSpan.textContent = !unlocked ? 'LOCKED' : cleared ? 'CLEARED' : 'READY';
+
+        btn.appendChild(nameSpan);
+        btn.appendChild(statusSpan);
+        btn.addEventListener('click', () => {
+          if (unlocked && callbacks.onSelectLevel) {
+            callbacks.onSelectLevel(i);
+          }
+        });
+        els.menuLevels.appendChild(btn);
+      }
+
+      if (els.btnStart && levelList[current]) {
+        els.btnStart.textContent = `Enter Bay ${String(levelList[current].index).padStart(2, '0')}`;
+      }
     }
 
     function setWinInfo(hasNext, levelName) {
@@ -325,6 +373,7 @@
       setState,
       setFailReason,
       setWinInfo,
+      renderLevelSelector,
       updateHUD,
       showToast,
       showError

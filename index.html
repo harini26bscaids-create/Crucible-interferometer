@@ -79,10 +79,12 @@
         </div>
         <h2 class="menu-title">CRUCIBLE<br /><span>INTERFEROMETER</span></h2>
         <p class="menu-desc">
-          Modular 2D HTML5 canvas scaffold ready for incremental optical puzzle development.
+          Stabilize molten-slag channels using destructive wave interference and coupled foundry gears.
         </p>
+        <div id="menu-levels" class="menu-levels" aria-label="Calibration bays"></div>
         <div class="menu-actions">
           <button id="btn-start" class="btn btn-primary" type="button">Enter Calibration Bay</button>
+          <button id="btn-reset-progress" class="btn btn-ghost btn-sm" type="button">Reset Saved Progress</button>
         </div>
         <div class="controls-legend">
           <span><kbd>A</kbd><kbd>D</kbd> / <kbd>Arrows</kbd> Move</span>
@@ -227,6 +229,7 @@
   <script defer src="src/input.js"></script>
   <script defer src="src/collision.js"></script>
   <script defer src="src/levels.js"></script>
+  <script defer src="src/progression.js"></script>
   <script defer src="src/interference.js"></script>
   <script defer src="src/puzzles.js"></script>
   <script defer src="src/tutorial.js"></script>

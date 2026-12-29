@@ -16,6 +16,7 @@
       InputModule,
       CollisionModule,
       LevelsModule,
+      ProgressionModule,
       InterferenceModule,
       PuzzlesModule,
       TutorialModule,
@@ -39,6 +40,7 @@
     // Instantiate modular subsystems in clean dependency order.
     const collision = CollisionModule.createCollisionModule();
     const levels = LevelsModule.createLevelsModule();
+    const progression = ProgressionModule.createProgressionModule();
     const interference = InterferenceModule.createInterferenceModule();
     const puzzles = PuzzlesModule.createPuzzlesModule({ bus, interference });
     const tutorial = TutorialModule.createTutorialModule({ bus });
@@ -57,6 +59,8 @@
         onReset: resetBay,
         onRestartLevel: restartFailedLevel,
         onNextLevel: advanceToNextLevel,
+        onSelectLevel: selectLevelFromMenu,
+        onResetProgress: resetSavedProgress,
         onReturnMenu: returnToMenu
       }
     });
@@ -96,6 +100,7 @@
 
     function returnToMenu() {
       resetBay(true);
+      refreshMenuLevels();
       setState(GameState.MENU);
     }
 
@@ -116,11 +121,33 @@
       resetBay(false);
     }
 
+    function refreshMenuLevels() {
+      ui.renderLevelSelector(levels.listLevels(), progression.getState());
+    }
+
+    function selectLevelFromMenu(index) {
+      if (!progression.setCurrentIndex(index, levels.getLevelCount())) return;
+      levels.setLevelByIndex(index);
+      loadActiveLevel();
+      refreshMenuLevels();
+      startPlay();
+    }
+
+    function resetSavedProgress() {
+      progression.resetProgress();
+      levels.setLevelByIndex(0);
+      loadActiveLevel();
+      refreshMenuLevels();
+      ui.showToast('Saved progress cleared — Bay 01 ready.');
+    }
+
     function advanceToNextLevel() {
       if (!activeLevel) return;
       const nextIndex = activeLevel.index; // 1-based index equals next 0-based index
-      if (levels.setLevelByIndex(nextIndex)) {
+      if (progression.isUnlocked(nextIndex) && levels.setLevelByIndex(nextIndex)) {
+        progression.setCurrentIndex(nextIndex, levels.getLevelCount());
         loadActiveLevel();
+        refreshMenuLevels();
         setState(GameState.PLAYING);
         ui.showToast(
           activeLevel.guideText || `Entered ${activeLevel.name}.`,
@@ -152,6 +179,10 @@
       });
 
       bus.on('puzzle:levelCompleted', (payload) => {
+        if (activeLevel) {
+          progression.unlockNext(activeLevel.index - 1, activeLevel.id, levels.getLevelCount());
+          refreshMenuLevels();
+        }
         const hasNext = activeLevel && activeLevel.index < levels.getLevelCount();
         ui.setWinInfo(Boolean(hasNext), payload && payload.levelName);
         setState(GameState.COMPLETED);
@@ -353,7 +384,10 @@
       if (running) return;
       ui.init();
       renderer.resize();
+      const saved = progression.load();
+      levels.setLevelByIndex(saved.currentIndex);
       loadActiveLevel();
+      refreshMenuLevels();
       input.bind();
       wireEvents();
 
@@ -382,7 +416,7 @@
       start,
       stop,
       getState: () => state,
-      modules: { input, collision, levels, interference, puzzles, tutorial, player, renderer, ui }
+      modules: { input, collision, levels, progression, interference, puzzles, tutorial, player, renderer, ui }
     };
   }
 

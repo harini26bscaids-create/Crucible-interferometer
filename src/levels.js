@@ -257,6 +257,176 @@
         penaltySec: 3,
         syncWindowSec: 10
       }
+    },
+    {
+      id: 'bay-03',
+      index: 3,
+      name: '03 · Gearbound Resonance',
+      subtitle: 'Gearbound Resonance',
+      isGuided: false,
+      guideText: '4-step coupled gear rings! Align RNG-W (2) and RNG-E (1) before the 8s sync window closes.',
+      bounds: { x: 196, y: 204, w: 888, h: 408 },
+      spawn: { x: 356, y: 592 },
+      walls: [
+        { id: 'baffle-west', x: 420, y: 404, w: 152, h: 24, label: 'BAFFLE-W' },
+        { id: 'baffle-east', x: 708, y: 404, w: 152, h: 24, label: 'BAFFLE-E' },
+        { id: 'baffle-mid', x: 564, y: 516, w: 152, h: 24, label: 'BAFFLE-C' }
+      ],
+      puzzleNodes: [
+        { id: 'emitter-g3', type: 'emitter', x: 276, y: 564, angleDeg: 0, label: 'SRC-A' },
+        { id: 'splitter-g3', type: 'splitter', x: 640, y: 486, angleDeg: 45, label: 'BS-01' },
+        { id: 'receiver-g3', type: 'receiver', x: 1004, y: 564, angleDeg: 180, label: 'DET-01' }
+      ],
+      channels: [
+        {
+          id: 'slag-channel-g3-w',
+          label: 'CH-01',
+          x: 428,
+          y: 590,
+          w: 96,
+          h: 22,
+          flowDir: 1,
+          phaseOffset: 0,
+          waveNumber: 1.0,
+          sourceA: { amplitude: 1, direction: 1, phase: 0, propagation: 1 },
+          sourceB: { amplitude: 1, direction: 1, phase: 0, propagation: 1 },
+          state: 'molten',
+          crustProgress: 0,
+          controllerNodeId: 'emitter-g3',
+          coolingTimer: {
+            enabled: true,
+            durationSec: 22,
+            warningSec: 7,
+            criticalSec: 3.5,
+            coolingSpeed: 0.72
+          }
+        },
+        {
+          id: 'slag-channel-g3-e',
+          label: 'CH-02',
+          x: 760,
+          y: 590,
+          w: 108,
+          h: 22,
+          flowDir: -1,
+          phaseOffset: 0,
+          waveNumber: 1.12,
+          sourceA: { amplitude: 1, direction: -1, phase: 0, propagation: 1 },
+          sourceB: { amplitude: 1, direction: -1, phase: 0, propagation: 1 },
+          state: 'molten',
+          crustProgress: 0,
+          controllerNodeId: 'splitter-g3',
+          coolingTimer: {
+            enabled: true,
+            durationSec: 20,
+            warningSec: 7,
+            criticalSec: 3.5,
+            coolingSpeed: 0.72
+          }
+        }
+      ],
+      waveSplitters: [
+        {
+          id: 'wave-splitter-g3-w',
+          label: 'WS-01',
+          channelId: 'slag-channel-g3-w',
+          positionIndex: 0,
+          positions: [
+            { x: 396, y: 556, flowDir: 1, phaseOffset: 0, modeLabel: 'FWD · 0°' },
+            { x: 448, y: 556, flowDir: -1, phaseOffset: Math.PI * 0.5, modeLabel: 'REV · 90°' },
+            { x: 498, y: 556, flowDir: -1, phaseOffset: Math.PI, modeLabel: 'REV · 180°' },
+            { x: 548, y: 556, flowDir: 1, phaseOffset: Math.PI * 1.5, modeLabel: 'FWD · 270°' }
+          ]
+        },
+        {
+          id: 'wave-splitter-g3-e',
+          label: 'WS-02',
+          channelId: 'slag-channel-g3-e',
+          positionIndex: 0,
+          positions: [
+            { x: 740, y: 556, flowDir: -1, phaseOffset: 0, modeLabel: 'REV · 0°' },
+            { x: 790, y: 556, flowDir: 1, phaseOffset: Math.PI, modeLabel: 'FWD · 180°' },
+            { x: 840, y: 556, flowDir: 1, phaseOffset: Math.PI * 0.5, modeLabel: 'FWD · 90°' },
+            { x: 890, y: 556, flowDir: -1, phaseOffset: Math.PI * 1.5, modeLabel: 'REV · 270°' }
+          ]
+        }
+      ],
+      puzzleRings: [
+        {
+          id: 'ring-g3-w',
+          label: 'RNG-W',
+          x: 476,
+          y: 476,
+          radius: 34,
+          teeth: 16,
+          direction: 1,
+          stepCount: 4,
+          phaseIndex: 0,
+          syncTargetIndex: 2,
+          linkedSplitterId: 'wave-splitter-g3-w',
+          channelId: 'slag-channel-g3-w',
+          coupledTo: [
+            { ringId: 'ring-g3-e', splitterId: 'wave-splitter-g3-e', stepDelta: 1 }
+          ]
+        },
+        {
+          id: 'ring-g3-e',
+          label: 'RNG-E',
+          x: 814,
+          y: 476,
+          radius: 30,
+          teeth: 12,
+          direction: -1,
+          stepCount: 4,
+          phaseIndex: 0,
+          syncTargetIndex: 1,
+          linkedSplitterId: 'wave-splitter-g3-e',
+          channelId: 'slag-channel-g3-e',
+          coupledTo: [
+            { ringId: 'ring-g3-w', splitterId: 'wave-splitter-g3-w', stepDelta: 2 }
+          ]
+        }
+      ],
+      coupledGears: [
+        {
+          id: 'gear-g3-1',
+          x: 562,
+          y: 476,
+          size: 'large',
+          teeth: 10,
+          direction: -1,
+          ratio: 1.35,
+          driverRingId: 'ring-g3-w'
+        },
+        {
+          id: 'gear-g3-2',
+          x: 646,
+          y: 476,
+          size: 'medium',
+          teeth: 8,
+          direction: 1,
+          ratio: 1.75,
+          driverRingId: 'ring-g3-w'
+        },
+        {
+          id: 'gear-g3-3',
+          x: 726,
+          y: 476,
+          size: 'small',
+          teeth: 6,
+          direction: -1,
+          ratio: 2.35,
+          driverRingId: 'ring-g3-w'
+        }
+      ],
+      puzzleConfig: {
+        mode: 'interference',
+        targetPhaseShift: Math.PI,
+        requiredDetectors: 2,
+        coolingSpeed: 0.72,
+        penaltySec: 3,
+        syncWindowSec: 8
+      }
     }
   ];
 

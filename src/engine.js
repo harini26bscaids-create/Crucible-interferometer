@@ -56,6 +56,7 @@
         onTogglePause: togglePause,
         onReset: resetBay,
         onRestartLevel: restartFailedLevel,
+        onNextLevel: advanceToNextLevel,
         onReturnMenu: returnToMenu
       }
     });
@@ -103,7 +104,7 @@
       puzzles.reset();
       tutorial.loadLevel(activeLevel);
       player.spawn(activeLevel.spawn);
-      if (state === GameState.FAILED) {
+      if (state === GameState.FAILED || state === GameState.COMPLETED) {
         setState(GameState.PLAYING);
       }
       if (!silent) {
@@ -113,6 +114,19 @@
 
     function restartFailedLevel() {
       resetBay(false);
+    }
+
+    function advanceToNextLevel() {
+      if (!activeLevel) return;
+      const nextIndex = activeLevel.index; // 1-based index equals next 0-based index
+      if (levels.setLevelByIndex(nextIndex)) {
+        loadActiveLevel();
+        setState(GameState.PLAYING);
+        ui.showToast(
+          activeLevel.guideText || `Entered ${activeLevel.name}.`,
+          'amber'
+        );
+      }
     }
 
     function wireEvents() {
@@ -137,7 +151,21 @@
         setState(GameState.FAILED);
       });
 
+      bus.on('puzzle:levelCompleted', (payload) => {
+        const hasNext = activeLevel && activeLevel.index < levels.getLevelCount();
+        ui.setWinInfo(Boolean(hasNext), payload && payload.levelName);
+        setState(GameState.COMPLETED);
+      });
+
       bus.on('puzzle:channelStabilized', (payload) => {
+        ui.showToast(payload.message);
+      });
+
+      bus.on('puzzle:syncWindow', (payload) => {
+        ui.showToast(payload.message, 'amber');
+      });
+
+      bus.on('puzzle:allStabilized', (payload) => {
         ui.showToast(payload.message);
       });
 
@@ -171,6 +199,17 @@
 
       if (state === GameState.FAILED) {
         if (input.consumeAction('reset') || input.consumeAction('confirm')) {
+          restartFailedLevel();
+        }
+        return;
+      }
+
+      if (state === GameState.COMPLETED) {
+        if (input.consumeAction('confirm')) {
+          const hasNext = activeLevel && activeLevel.index < levels.getLevelCount();
+          if (hasNext) advanceToNextLevel();
+          else restartFailedLevel();
+        } else if (input.consumeAction('reset')) {
           restartFailedLevel();
         }
         return;
@@ -260,6 +299,17 @@
         return;
       }
 
+      if (state === GameState.COMPLETED) {
+        if (input.consumeAction('confirm')) {
+          const hasNext = activeLevel && activeLevel.index < levels.getLevelCount();
+          if (hasNext) advanceToNextLevel();
+          else restartFailedLevel();
+        } else if (input.consumeAction('reset')) {
+          restartFailedLevel();
+        }
+        return;
+      }
+
       if (state === GameState.PLAYING || state === GameState.PAUSED || state === GameState.FAILED) {
         ui.updateHUD({
           gameTitle: Config.TITLE,
@@ -287,7 +337,7 @@
       const dt = Math.min(Math.max(rawDt, 0), Config.MAX_DT);
       lastTimestamp = timestamp;
 
-      if (state !== GameState.PAUSED && state !== GameState.FAILED) {
+      if (state !== GameState.PAUSED && state !== GameState.FAILED && state !== GameState.COMPLETED) {
         elapsedSec += dt;
       }
 

@@ -1018,6 +1018,26 @@
         px(bctx, minX, y1 - 3, spanW, 6, '#131720');
         px(bctx, minX, y1 - 2, spanW, 4, '#242b38');
         px(bctx, minX, y1 - 1, spanW, 2, '#5c4124');
+
+        // Synchronized ripple adjustment window meter above gear train.
+        if (puzzleState.syncWindowActive && puzzleState.syncWindowSec > 0) {
+          const ratio = Math.max(
+            0,
+            Math.min(1, (puzzleState.syncWindowRemaining || 0) / puzzleState.syncWindowSec)
+          );
+          const barW = 56;
+          const barX = Math.floor((x1 + x2) * 0.5 - barW * 0.5);
+          const barY = y1 - 26;
+          px(bctx, barX - 1, barY - 1, barW + 2, 5, '#0b0e14');
+          px(bctx, barX, barY, barW, 3, '#1d222c');
+          px(bctx, barX, barY, Math.round(barW * ratio), 3, ratio < 0.35 ? '#ff6464' : '#56f5ec');
+
+          bctx.font = 'bold 5px "Cascadia Code", Consolas, monospace';
+          bctx.textAlign = 'center';
+          bctx.textBaseline = 'bottom';
+          bctx.fillStyle = ratio < 0.35 ? '#ff8b8b' : '#8bfaf3';
+          bctx.fillText(`SYNC ${Math.ceil(puzzleState.syncWindowRemaining || 0)}s`, barX + barW * 0.5, barY - 2);
+        }
       }
 
       for (let i = 0; i < gears.length; i += 1) {

@@ -11,7 +11,8 @@
     MENU: 'MENU',
     PLAYING: 'PLAYING',
     PAUSED: 'PAUSED',
-    FAILED: 'FAILED'
+    FAILED: 'FAILED',
+    COMPLETED: 'COMPLETED'
   });
 
   const Config = Object.freeze({

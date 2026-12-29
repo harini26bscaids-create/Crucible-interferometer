@@ -38,8 +38,13 @@
     let timeRemainingSec = 0;
     let defaultCoolingSpeed = 0.85;
     let penaltySec = 3;
+    let syncWindowSec = 0;
+    let syncWindowActive = false;
+    let syncWindowRemaining = 0;
+    let allStabilizedEmitted = false;
     let failed = false;
     let failReason = '';
+    let levelCompleted = false;
 
     function normalizeChannel(ch) {
       const state = ch.state || 'molten';
@@ -57,13 +62,16 @@
       if (ch.coolingTimer && ch.coolingTimer.enabled) {
         const dur = Math.max(1, Number(ch.coolingTimer.durationSec || 25));
         const warn = Math.max(1, Math.min(dur, Number(ch.coolingTimer.warningSec || 6)));
+        const crit = Math.max(1, Math.min(warn, Number(ch.coolingTimer.criticalSec || 3)));
         ch.coolingTimer = {
           enabled: true,
           durationSec: dur,
           remainingSec: dur,
           warningSec: warn,
+          criticalSec: crit,
           coolingSpeed: Number(ch.coolingTimer.coolingSpeed || defaultCoolingSpeed),
           warningActive: false,
+          criticalActive: false,
           warningEmitted: false,
           expired: false
         };
@@ -199,8 +207,13 @@
       const cfg = level.puzzleConfig || {};
       defaultCoolingSpeed = Number(cfg.coolingSpeed || 0.85);
       penaltySec = Number(cfg.penaltySec || 3);
+      syncWindowSec = Number(cfg.syncWindowSec || 0);
+      syncWindowActive = false;
+      syncWindowRemaining = 0;
+      allStabilizedEmitted = false;
       failed = false;
       failReason = '';
+      levelCompleted = false;
 
       nodes = (level.puzzleNodes || []).map((node) => ({
         ...node,
@@ -320,10 +333,12 @@
           ch.sourceB.propagation = Math.min(1, ch.sourceB.propagation + propSpeed * dt);
         }
 
+        const evalOpts = typeof ch.waveNumber === 'number' ? { waveNumber: ch.waveNumber } : undefined;
         const evalResult = interference.evaluateChannelInterference(
           ch.sourceA,
           ch.sourceB,
-          simTime
+          simTime,
+          evalOpts
         );
         ch.interference = evalResult;
 
@@ -361,6 +376,7 @@
           const ct = ch.coolingTimer;
           ct.remainingSec = Math.max(0, ct.remainingSec - dt);
           ct.warningActive = ct.remainingSec <= ct.warningSec;
+          ct.criticalActive = ct.remainingSec <= ct.criticalSec;
 
           if (ct.warningActive && !ct.warningEmitted) {
             ct.warningEmitted = true;
@@ -395,6 +411,7 @@
           }
         } else if (ch.coolingTimer && ch.coolingTimer.enabled) {
           ch.coolingTimer.warningActive = false;
+          ch.coolingTimer.criticalActive = false;
         }
 
         const target = ch.targetState === 'crusted' ? 1 : 0;
@@ -429,8 +446,52 @@
       }
 
       targetsLocked = stabilizedCount;
+
+      // Synchronized ripple timing window when Level 2 has partial lane stabilization.
+      if (syncWindowSec > 0 && channels.length > 1 && !failed) {
+        if (stabilizedCount > 0 && stabilizedCount < channels.length) {
+          if (!syncWindowActive) {
+            syncWindowActive = true;
+            syncWindowRemaining = syncWindowSec;
+            if (bus) {
+              bus.emit('audio:sfx', { cue: 'sync_window_open', durationSec: syncWindowSec });
+              bus.emit('puzzle:syncWindow', {
+                remainingSec: syncWindowRemaining,
+                message: `Sync window open (${syncWindowSec}s): stabilize the second lane now!`
+              });
+            }
+          } else {
+            syncWindowRemaining = Math.max(0, syncWindowRemaining - dt);
+            if (syncWindowRemaining <= 0) {
+              syncWindowRemaining = syncWindowSec;
+              if (bus) {
+                bus.emit('audio:sfx', { cue: 'sync_window_expired' });
+              }
+              applyCoolingPenalty(
+                penaltySec,
+                `Sync window expired — stabilize both lanes together (-${penaltySec}s)`
+              );
+            }
+          }
+        } else {
+          syncWindowActive = false;
+          syncWindowRemaining = 0;
+        }
+      }
+
       if (channels.length > 0 && stabilizedCount === channels.length) {
         stateLabel = 'RESONANT LOCK';
+        if (!allStabilizedEmitted) {
+          allStabilizedEmitted = true;
+          if (bus) {
+            bus.emit('audio:sfx', { cue: 'resonant_lock' });
+            bus.emit('puzzle:allStabilized', {
+              message: 'RESONANT LOCK! Both lanes stabilized — reach DET-01 to finish the bay.'
+            });
+          }
+        }
+      } else {
+        allStabilizedEmitted = false;
       }
     }
 
@@ -599,6 +660,27 @@
       }
 
       updateHazardTelemetry(player);
+
+      // Complete the bay once all channels are stabilized and explorer reaches the detector.
+      if (
+        !failed &&
+        !levelCompleted &&
+        channels.length > 0 &&
+        targetsLocked >= targetsTotal
+      ) {
+        const detector = nodes.find((n) => n.type === 'receiver');
+        if (detector && Math.hypot(player.x - detector.x, player.y - detector.y) <= INTERACT_RADIUS) {
+          levelCompleted = true;
+          stateLabel = 'BAY COMPLETE';
+          if (bus) {
+            bus.emit('audio:sfx', { cue: 'level_complete', levelId: activeLevel && activeLevel.id });
+            bus.emit('puzzle:levelCompleted', {
+              levelId: activeLevel && activeLevel.id,
+              levelName: activeLevel && activeLevel.subtitle
+            });
+          }
+        }
+      }
     }
 
     function notifyHazardHit(channel) {
@@ -664,9 +746,7 @@
 
         if (!isCoupled && linkedRing.coupledTo && linkedRing.coupledTo.length > 0) {
           for (let g = 0; g < gears.length; g += 1) {
-            if (gears[g].driverRingId === linkedRing.id) {
-              gears[g].transferPulse = 1;
-            }
+            gears[g].transferPulse = 1;
           }
 
           for (let c = 0; c < linkedRing.coupledTo.length; c += 1) {
@@ -794,8 +874,12 @@
         coolingLevel,
         showTimer,
         timeRemainingSec,
+        syncWindowSec,
+        syncWindowActive,
+        syncWindowRemaining,
         failed,
         failReason,
+        levelCompleted,
         lastInteractionTime,
         nodes: nodes.map((node) => ({ ...node })),
         channels: channels.map((ch) => ({ ...ch })),

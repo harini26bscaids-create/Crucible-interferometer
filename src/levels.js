@@ -91,9 +91,10 @@
     {
       id: 'bay-02',
       index: 2,
-      name: '02 · Coupled Resonance',
-      subtitle: 'Coupled Resonance',
+      name: '02 · Split-Lane Synchronization',
+      subtitle: 'Split-Lane Synchronization',
       isGuided: false,
+      guideText: 'WS-01 and WS-02 are coupled by gears — coordinate both lanes to stabilize CH-01 and CH-02.',
       bounds: { x: 196, y: 204, w: 888, h: 408 },
       spawn: { x: 356, y: 592 },
       walls: [
@@ -106,6 +107,7 @@
         { id: 'splitter-main', type: 'splitter', x: 640, y: 486, angleDeg: 45, label: 'BS-01' },
         { id: 'receiver-core', type: 'receiver', x: 1004, y: 564, angleDeg: 180, label: 'DET-01' }
       ],
+      // Two separate molten-slag channels with distinct opposing ripple patterns.
       channels: [
         {
           id: 'slag-channel-west',
@@ -116,11 +118,19 @@
           h: 22,
           flowDir: 1,
           phaseOffset: 0,
+          waveNumber: 1.0,
           sourceA: { amplitude: 1, direction: 1, phase: 0, propagation: 1 },
           sourceB: { amplitude: 1, direction: 1, phase: 0, propagation: 1 },
           state: 'molten',
           crustProgress: 0,
-          controllerNodeId: 'emitter-alpha'
+          controllerNodeId: 'emitter-alpha',
+          coolingTimer: {
+            enabled: true,
+            durationSec: 28,
+            warningSec: 8,
+            criticalSec: 4,
+            coolingSpeed: 0.65
+          }
         },
         {
           id: 'slag-channel-east',
@@ -131,16 +141,18 @@
           h: 22,
           flowDir: -1,
           phaseOffset: 0,
-          sourceA: { amplitude: 1, direction: 1, phase: 0, propagation: 1 },
+          waveNumber: 1.1,
+          sourceA: { amplitude: 1, direction: -1, phase: Math.PI * 0.5, propagation: 1 },
           sourceB: { amplitude: 1, direction: -1, phase: 0, propagation: 1 },
           state: 'molten',
           crustProgress: 0,
           controllerNodeId: 'splitter-main',
           coolingTimer: {
             enabled: true,
-            durationSec: 28,
+            durationSec: 24,
             warningSec: 8,
-            coolingSpeed: 0.45
+            criticalSec: 4,
+            coolingSpeed: 0.65
           }
         }
       ],
@@ -153,7 +165,7 @@
           positions: [
             { x: 400, y: 556, flowDir: 1, phaseOffset: 0, modeLabel: 'FWD · 0°' },
             { x: 476, y: 556, flowDir: -1, phaseOffset: Math.PI, modeLabel: 'REV · 180°' },
-            { x: 544, y: 556, flowDir: 1, phaseOffset: Math.PI * 0.5, modeLabel: 'QUAD · 90°' }
+            { x: 544, y: 556, flowDir: -1, phaseOffset: Math.PI * 0.5, modeLabel: 'REV · 90°' }
           ]
         },
         {
@@ -164,10 +176,11 @@
           positions: [
             { x: 742, y: 556, flowDir: -1, phaseOffset: 0, modeLabel: 'REV · 0°' },
             { x: 814, y: 556, flowDir: 1, phaseOffset: Math.PI * 0.5, modeLabel: 'FWD · 90°' },
-            { x: 888, y: 556, flowDir: -1, phaseOffset: Math.PI, modeLabel: 'REV · 180°' }
+            { x: 888, y: 556, flowDir: 1, phaseOffset: Math.PI * 1.5, modeLabel: 'FWD · 270°' }
           ]
         }
       ],
+      // Mutually coupled neighboring puzzle rings with distinct tooth counts & ratios.
       puzzleRings: [
         {
           id: 'ring-west',
@@ -199,7 +212,9 @@
           syncTargetIndex: 2,
           linkedSplitterId: 'wave-splitter-east',
           channelId: 'slag-channel-east',
-          coupledTo: []
+          coupledTo: [
+            { ringId: 'ring-west', splitterId: 'wave-splitter-west', stepDelta: 2 }
+          ]
         }
       ],
       coupledGears: [
@@ -238,8 +253,9 @@
         mode: 'interference',
         targetPhaseShift: Math.PI,
         requiredDetectors: 2,
-        coolingSpeed: 0.45,
-        penaltySec: 3
+        coolingSpeed: 0.65,
+        penaltySec: 3,
+        syncWindowSec: 10
       }
     }
   ];

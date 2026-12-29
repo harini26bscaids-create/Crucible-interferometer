@@ -33,6 +33,9 @@
       pauseScreen: document.getElementById('pause-screen'),
       failScreen: document.getElementById('fail-screen'),
       failReason: document.getElementById('fail-reason'),
+      winScreen: document.getElementById('win-screen'),
+      winTitle: document.getElementById('win-title'),
+      winDesc: document.getElementById('win-desc'),
       hud: document.getElementById('hud'),
       hudTitle: document.getElementById('hud-title'),
       hudLevelNum: document.getElementById('hud-level-num'),
@@ -53,6 +56,9 @@
       btnMenu: document.getElementById('btn-menu'),
       btnFailRestart: document.getElementById('btn-fail-restart'),
       btnFailMenu: document.getElementById('btn-fail-menu'),
+      btnNextLevel: document.getElementById('btn-next-level'),
+      btnWinReplay: document.getElementById('btn-win-replay'),
+      btnWinMenu: document.getElementById('btn-win-menu'),
       toastContainer: document.getElementById('toast-container'),
       errorBanner: document.getElementById('error-banner'),
       errorMessage: document.getElementById('error-message')
@@ -115,6 +121,21 @@
           if (callbacks.onReturnMenu) callbacks.onReturnMenu();
         });
       }
+      if (els.btnNextLevel) {
+        els.btnNextLevel.addEventListener('click', () => {
+          if (callbacks.onNextLevel) callbacks.onNextLevel();
+        });
+      }
+      if (els.btnWinReplay) {
+        els.btnWinReplay.addEventListener('click', () => {
+          if (callbacks.onRestartLevel) callbacks.onRestartLevel();
+        });
+      }
+      if (els.btnWinMenu) {
+        els.btnWinMenu.addEventListener('click', () => {
+          if (callbacks.onReturnMenu) callbacks.onReturnMenu();
+        });
+      }
     }
 
     function init() {
@@ -157,6 +178,7 @@
         els.menuScreen.hidden = true;
         els.pauseScreen.hidden = true;
         if (els.failScreen) els.failScreen.hidden = true;
+        if (els.winScreen) els.winScreen.hidden = true;
         els.hud.hidden = true;
         return;
       }
@@ -172,7 +194,22 @@
       els.menuScreen.hidden = state !== GameState.MENU;
       els.pauseScreen.hidden = state !== GameState.PAUSED;
       if (els.failScreen) els.failScreen.hidden = state !== GameState.FAILED;
+      if (els.winScreen) els.winScreen.hidden = state !== GameState.COMPLETED;
       els.hud.hidden = state === GameState.MENU;
+    }
+
+    function setWinInfo(hasNext, levelName) {
+      if (els.winTitle) {
+        els.winTitle.textContent = hasNext ? 'BAY STABILIZED' : 'FOUNDRY CALIBRATED';
+      }
+      if (els.winDesc) {
+        els.winDesc.textContent = hasNext
+          ? `${levelName || 'Bay'} stabilized! Proceed to the next interferometer stage.`
+          : 'All calibration bays stabilized! You can replay this bay or return to menu.';
+      }
+      if (els.btnNextLevel) {
+        els.btnNextLevel.hidden = !hasNext;
+      }
     }
 
     function setFailReason(reason) {
@@ -232,6 +269,10 @@
         if (tut && tut.active && !tut.completed && tut.prompt) {
           els.hudInstructionsPanel.classList.add('is-highlight');
           els.hudInstructions.textContent = `STEP ${tut.step}/${tut.total} · ${tut.prompt}`;
+        } else if (pState.syncWindowActive) {
+          els.hudInstructionsPanel.classList.add('is-highlight');
+          const sw = Math.ceil(pState.syncWindowRemaining || 0);
+          els.hudInstructions.textContent = `SYNC WINDOW: ${sw}s remaining — align the second lane before lockout!`;
         } else if (pState.nearbySplitter) {
           els.hudInstructionsPanel.classList.add('is-highlight');
           els.hudInstructions.textContent = `Press [E] to shift ${pState.nearbySplitter.label} (${pState.nearbySplitter.modeLabel})`;
@@ -283,6 +324,7 @@
       updateLoadingProgress,
       setState,
       setFailReason,
+      setWinInfo,
       updateHUD,
       showToast,
       showError

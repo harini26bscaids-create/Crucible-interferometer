@@ -53,6 +53,7 @@
     let failed = false;
     let failReason = '';
     let levelCompleted = false;
+    let levelElapsedSec = 0;
 
     function normalizeChannel(ch) {
       const state = ch.state || 'molten';
@@ -261,6 +262,7 @@
       failed = false;
       failReason = '';
       levelCompleted = false;
+      levelElapsedSec = 0;
 
       nodes = (level.puzzleNodes || []).map((node) => ({
         ...node,
@@ -392,7 +394,10 @@
           g.transferPulse = Math.max(0, g.transferPulse - dt * 2.4);
         }
         const driver = rings.find((r) => r.id === g.driverRingId);
-        if (driver) {
+        if (levelCompleted) {
+          // Balanced harmonic steady-state rotation once the crucible is stabilized.
+          g.angle += dt * 0.65 * g.direction * (g.ratio || 1);
+        } else if (driver) {
           // Gear rotation transfers proportionally by tooth-ratio and alternating direction.
           g.angle = driver.angle * g.ratio * g.direction;
         }
@@ -400,6 +405,14 @@
     }
 
     function updateMovingObstacles(dt) {
+      if (levelCompleted) {
+        // Halt all moving thermal pistons safely once bay is stabilized.
+        for (let i = 0; i < movingObstacles.length; i += 1) {
+          movingObstacles[i].vx = 0;
+          movingObstacles[i].vy = 0;
+        }
+        return;
+      }
       for (let i = 0; i < movingObstacles.length; i += 1) {
         const m = movingObstacles[i];
         const prevX = m.x;
@@ -746,6 +759,9 @@
 
     function update(dt, player) {
       simTime += dt;
+      if (player && !failed && !levelCompleted) {
+        levelElapsedSec += dt;
+      }
 
       for (let i = 0; i < nodes.length; i += 1) {
         if (nodes[i].pulse > 0) {
@@ -809,7 +825,8 @@
             bus.emit('audio:sfx', { cue: 'level_complete', levelId: activeLevel && activeLevel.id });
             bus.emit('puzzle:levelCompleted', {
               levelId: activeLevel && activeLevel.id,
-              levelName: activeLevel && activeLevel.subtitle
+              levelName: activeLevel && activeLevel.subtitle,
+              completionTimeSec: levelElapsedSec
             });
           }
         }
@@ -1033,6 +1050,7 @@
         failed,
         failReason,
         levelCompleted,
+        completionTimeSec: levelElapsedSec,
         lastInteractionTime,
         nodes: nodes.map((node) => ({ ...node })),
         channels: channels.map((ch) => ({ ...ch })),

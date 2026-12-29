@@ -27,6 +27,33 @@
         { id: 'splitter-main', type: 'splitter', x: 640, y: 486, angleDeg: 45, label: 'BS-01' },
         { id: 'receiver-core', type: 'receiver', x: 1004, y: 564, angleDeg: 180, label: 'DET-01' }
       ],
+      // Narrow molten-lava channels embedded in the bay floor (central hazard & cooling mechanic).
+      channels: [
+        {
+          id: 'slag-channel-west',
+          label: 'CH-01',
+          x: 428,
+          y: 590,
+          w: 96,
+          h: 22,
+          flowDir: 1,
+          state: 'molten',
+          crustProgress: 0,
+          controllerNodeId: 'emitter-alpha'
+        },
+        {
+          id: 'slag-channel-east',
+          label: 'CH-02',
+          x: 760,
+          y: 590,
+          w: 108,
+          h: 22,
+          flowDir: -1,
+          state: 'molten',
+          crustProgress: 0,
+          controllerNodeId: 'splitter-main'
+        }
+      ],
       // Metadata for future puzzle rules (not enforced yet).
       puzzleConfig: {
         mode: 'scaffold',

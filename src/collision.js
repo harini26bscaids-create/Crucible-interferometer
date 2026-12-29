@@ -153,16 +153,56 @@
         }
       }
 
-      // Land on main steel bay floor.
+      // Land on main steel bay floor (dipping slightly into uncrusted molten channels).
       const floorY = bounds.y + bounds.h;
-      if (y + halfH >= floorY) {
-        y = floorY - halfH;
+      const channels = level.channels || [];
+      let activeChannelDip = 0;
+      for (let i = 0; i < channels.length; i += 1) {
+        const ch = channels[i];
+        if (ch.state !== 'crusted' && x + halfW * 0.55 > ch.x && x - halfW * 0.55 < ch.x + ch.w) {
+          activeChannelDip = 8;
+          break;
+        }
+      }
+
+      if (y + halfH >= floorY + activeChannelDip) {
+        y = floorY + activeChannelDip - halfH;
         if (vy > 0) vy = 0;
         grounded = true;
-        onPlatformId = 'bay-floor';
+        onPlatformId = activeChannelDip > 0 ? 'molten-channel' : 'bay-floor';
       }
 
       return { x, y, vx, vy, grounded, onPlatformId, collided };
+    }
+
+    /**
+     * Detects whether a platformer entity's feet/lower body overlap any hazardous molten channel.
+     */
+    function checkChannelHazard(entity, channels) {
+      if (!entity || !channels || channels.length === 0) {
+        return { hit: false, channel: null };
+      }
+
+      const halfW = (entity.width || 24) * 0.35;
+      const halfH = (entity.height || 40) * 0.5;
+      const left = entity.x - halfW;
+      const right = entity.x + halfW;
+      const bottom = entity.y + halfH;
+      const top = bottom - 12;
+
+      for (let i = 0; i < channels.length; i += 1) {
+        const ch = channels[i];
+        const isHazardous = ch.hazardActive !== false && ch.state !== 'crusted';
+        if (!isHazardous) continue;
+
+        const overlapX = right > ch.x + 6 && left < ch.x + ch.w - 6;
+        const overlapY = bottom >= ch.y + 4 && top <= ch.y + ch.h;
+        if (overlapX && overlapY) {
+          return { hit: true, channel: ch };
+        }
+      }
+
+      return { hit: false, channel: null };
     }
 
     /**
@@ -200,6 +240,7 @@
       resolveCircleVsAABB,
       resolveEntityAgainstLevel,
       resolvePlatformerEntity,
+      checkChannelHazard,
       intersectRaySegment
     };
   }

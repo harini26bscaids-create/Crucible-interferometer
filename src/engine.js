@@ -103,6 +103,10 @@
         ui.showToast(payload.message);
       });
 
+      bus.on('puzzle:hazardHit', (payload) => {
+        ui.showToast(payload.message, 'amber');
+      });
+
       bus.on('input:click', (payload) => {
         if (state !== GameState.PLAYING) return;
         puzzles.interactAtPoint(payload.worldX, payload.worldY);
@@ -171,6 +175,12 @@
 
       if (state === GameState.PLAYING) {
         player.update(dt, input, activeLevel);
+        const pState = player.getState();
+        const hazard = collision.checkChannelHazard(pState, activeLevel.channels);
+        if (hazard.hit) {
+          puzzles.notifyHazardHit(hazard.channel);
+          player.spawn(activeLevel.spawn);
+        }
         puzzles.update(dt, player.getState());
         renderer.update(dt);
       } else if (state === GameState.MENU) {

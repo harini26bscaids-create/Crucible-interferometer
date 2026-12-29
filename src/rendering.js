@@ -748,6 +748,94 @@
           px(bctx, rx, y + rh - 3, 1, 1, '#68738a');
         }
       }
+
+      // Narrow molten-lava / cooling-slag deck channels (central hazard & bridge mechanic).
+      drawMoltenChannels(level.channels || [], timeSec);
+    }
+
+    function drawMoltenChannels(channels, timeSec) {
+      for (let i = 0; i < channels.length; i += 1) {
+        const ch = channels[i];
+        const x = Math.floor(ch.x / PIXEL_SCALE);
+        const y = Math.floor(ch.y / PIXEL_SCALE);
+        const w = Math.floor(ch.w / PIXEL_SCALE);
+        const h = Math.floor(ch.h / PIXEL_SCALE);
+        const crust = Math.max(0, Math.min(1, ch.crustProgress || 0));
+        const flowDir = ch.flowDir || 1;
+
+        // Cast-iron recessed trough border.
+        px(bctx, x - 3, y - 2, w + 6, h + 4, '#0d1016');
+        px(bctx, x - 2, y - 1, w + 4, h + 2, '#282e3b');
+        px(bctx, x - 2, y - 1, w + 4, 1, ch.hazardActive ? '#d96a26' : '#3ad1c8');
+
+        // Glowing orange-yellow molten lava gradient inside channel.
+        const grad = bctx.createLinearGradient(x, y, x, y + h);
+        grad.addColorStop(0, '#a8260c');
+        grad.addColorStop(0.35, '#f06b18');
+        grad.addColorStop(0.65, '#ffbe38');
+        grad.addColorStop(1, '#9c200b');
+        bctx.fillStyle = grad;
+        bctx.fillRect(x, y, w, h);
+
+        // Flowing molten material & animated surface ripples.
+        if (crust < 0.98) {
+          const scroll = Math.floor(timeSec * 24 * flowDir);
+          bctx.save();
+          bctx.beginPath();
+          bctx.rect(x, y, w, h);
+          bctx.clip();
+
+          for (let sx = -16; sx < w + 16; sx += 12) {
+            const rx = x + ((sx + scroll) % (w + 16) + (w + 16)) % (w + 16) - 8;
+            const waveY = Math.floor(Math.sin(timeSec * 6 + sx * 0.4) * 1.5);
+            px(bctx, rx, y + 3 + waveY, 6, 2, '#ffda6b');
+            px(bctx, rx + 2, y + 6 - waveY, 5, 1, '#fff6bd');
+          }
+
+          // Surface ripple crests along top edge.
+          for (let bx = x + 3; bx < x + w - 4; bx += 9) {
+            const rip = Math.floor(Math.sin(timeSec * 7 + bx * 0.35) * 1.3);
+            px(bctx, bx, y + 1 + Math.max(0, rip), 3, 1, '#ffe98a');
+          }
+          bctx.restore();
+        }
+
+        // Cooling-slag crust overlay spreading inward from banks as crustProgress -> 1.
+        if (crust > 0.02) {
+          const bankW = Math.floor((w * 0.5) * crust);
+          // Left & right cooling basalt plates.
+          px(bctx, x, y, bankW, h, '#2c2529');
+          px(bctx, x + w - bankW, y, bankW, h, '#2c2529');
+          px(bctx, x, y, bankW, 2, '#4a4046');
+          px(bctx, x + w - bankW, y, bankW, 2, '#4a4046');
+
+          // Glowing orange fissure seams when still cooling, or faint hairline cracks when solid.
+          const seamCol = ch.state === 'crusted' ? '#4f2b1c' : '#ff9824';
+          for (let fx = x + 5; fx < x + bankW - 2; fx += 8) {
+            px(bctx, fx, y + 2, 1, h - 4, seamCol);
+          }
+          for (let fx = x + w - bankW + 3; fx < x + w - 3; fx += 8) {
+            px(bctx, fx, y + 2, 1, h - 4, seamCol);
+          }
+          if (ch.state === 'crusted') {
+            px(bctx, x, y, w, 1, '#586278');
+          }
+        }
+
+        // Dangerous zone hazard chevrons on left & right lips when hazardous.
+        if (ch.hazardActive) {
+          const warnPulse = Math.sin(timeSec * 8 + i) > 0 ? '#ff9d2e' : '#b83214';
+          px(bctx, x - 4, y, 2, h, warnPulse);
+          px(bctx, x + w + 2, y, 2, h, warnPulse);
+        }
+
+        // Compact channel ID tag below trough.
+        bctx.font = 'bold 5px "Cascadia Code", Consolas, monospace';
+        bctx.textAlign = 'center';
+        bctx.textBaseline = 'top';
+        bctx.fillStyle = ch.hazardActive ? '#ffbe6b' : '#7cfbf3';
+        bctx.fillText(ch.label, x + w * 0.5, y + h + 2);
+      }
     }
 
     // -----------------------------------------------------------------------
@@ -1010,6 +1098,23 @@
       drawSteppedGlow(542, 292, 38, '255, 162, 52', 0.24 * flicker, 3);
 
       drawSteppedGlow(320, 218, 48, '48, 214, 206', 0.16, 4);
+
+      // Molten channel radiant glow & cooling steam wisps.
+      const channels = (scene.level && scene.level.channels) || [];
+      for (let i = 0; i < channels.length; i += 1) {
+        const ch = channels[i];
+        const cx = (ch.x + ch.w * 0.5) / PIXEL_SCALE;
+        const cy = ch.y / PIXEL_SCALE;
+        if (ch.hazardActive) {
+          const intensity = (1 - (ch.crustProgress || 0) * 0.5) * 0.22 * flicker;
+          drawSteppedGlow(cx, cy + 4, 34, '255, 134, 28', intensity, 4);
+        }
+        if (ch.state === 'cooling') {
+          const steamY = cy - ((timeSec * 14 + i * 7) % 12);
+          drawPixelCircle(bctx, cx - 8 + ((i * 5) % 16), steamY, 3, 'rgba(220, 212, 204, 0.28)');
+        }
+      }
+
       drawSteppedGlow(
         scene.player.x / PIXEL_SCALE,
         scene.player.y / PIXEL_SCALE,

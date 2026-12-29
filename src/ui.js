@@ -32,12 +32,19 @@
       menuScreen: document.getElementById('menu-screen'),
       pauseScreen: document.getElementById('pause-screen'),
       hud: document.getElementById('hud'),
+      hudTitle: document.getElementById('hud-title'),
+      hudLevelNum: document.getElementById('hud-level-num'),
       hudLevel: document.getElementById('hud-level'),
-      hudPuzzleState: document.getElementById('hud-puzzle-state'),
-      hudPos: document.getElementById('hud-pos'),
-      hudPointer: document.getElementById('hud-pointer'),
-      hudFps: document.getElementById('hud-fps'),
+      hudTargets: document.getElementById('hud-targets'),
+      hudTargetsBar: document.getElementById('hud-targets-bar'),
+      hudCooling: document.getElementById('hud-cooling'),
+      hudCoolingText: document.getElementById('hud-cooling-text'),
+      hudTimerChip: document.getElementById('hud-timer-chip'),
+      hudTimer: document.getElementById('hud-timer'),
+      hudInstructionsPanel: document.getElementById('hud-instructions-panel'),
+      hudInstructions: document.getElementById('hud-instructions'),
       btnStart: document.getElementById('btn-start'),
+      btnHudReset: document.getElementById('btn-hud-reset'),
       btnPause: document.getElementById('btn-pause'),
       btnResume: document.getElementById('btn-resume'),
       btnReset: document.getElementById('btn-reset'),
@@ -67,6 +74,11 @@
       if (els.btnStart) {
         els.btnStart.addEventListener('click', () => {
           if (callbacks.onStart) callbacks.onStart();
+        });
+      }
+      if (els.btnHudReset) {
+        els.btnHudReset.addEventListener('click', () => {
+          if (callbacks.onReset) callbacks.onReset();
         });
       }
       if (els.btnPause) {
@@ -147,24 +159,61 @@
       els.hud.hidden = state === GameState.MENU;
     }
 
+    function formatTimer(seconds) {
+      const total = Math.max(0, Math.ceil(seconds));
+      const mins = Math.floor(total / 60);
+      const secs = total % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
     function updateHUD(data) {
+      if (els.hudTitle && data.gameTitle) {
+        els.hudTitle.textContent = data.gameTitle.toUpperCase();
+      }
+
+      if (els.hudLevelNum && typeof data.levelIndex === 'number') {
+        els.hudLevelNum.textContent = `LVL ${String(data.levelIndex).padStart(2, '0')}`;
+      }
+
       if (els.hudLevel && data.levelName) {
         els.hudLevel.textContent = data.levelName;
       }
-      if (els.hudPuzzleState && data.puzzleLabel) {
-        els.hudPuzzleState.textContent = data.puzzleLabel;
+
+      const pState = data.puzzleState || {};
+      const locked = Number(pState.targetsLocked || 0);
+      const total = Math.max(1, Number(pState.targetsTotal || 1));
+      if (els.hudTargets) {
+        els.hudTargets.textContent = `${locked} / ${total}`;
       }
-      if (els.hudPos && data.player) {
-        els.hudPos.textContent = `${Math.round(data.player.x)}, ${Math.round(data.player.y)}`;
+      if (els.hudTargetsBar) {
+        const pct = Math.max(0, Math.min(100, Math.round((locked / total) * 100)));
+        els.hudTargetsBar.style.width = `${pct}%`;
       }
-      if (els.hudPointer && data.pointer) {
-        els.hudPointer.textContent =
-          data.pointer.worldX !== null && data.pointer.worldY !== null
-            ? `${data.pointer.worldX}, ${data.pointer.worldY}`
-            : '—, —';
+
+      if (els.hudCooling && els.hudCoolingText) {
+        const level = pState.coolingLevel || 'nominal';
+        const label = pState.coolingStatus || 'NOMINAL';
+        els.hudCooling.setAttribute('data-hazard', level);
+        els.hudCoolingText.textContent = label;
       }
-      if (els.hudFps && typeof data.fps === 'number') {
-        els.hudFps.textContent = String(data.fps);
+
+      if (els.hudTimerChip && els.hudTimer) {
+        const showTimer = Boolean(pState.showTimer);
+        els.hudTimerChip.hidden = !showTimer;
+        if (showTimer) {
+          els.hudTimer.textContent = formatTimer(pState.timeRemainingSec || 0);
+        }
+      }
+
+      if (els.hudInstructionsPanel && els.hudInstructions) {
+        if (pState.nearbyNode) {
+          els.hudInstructionsPanel.classList.add('is-highlight');
+          els.hudInstructions.textContent = `Press [E] to inspect ${pState.nearbyNode.label} (${pState.nearbyNode.type})`;
+        } else {
+          els.hudInstructionsPanel.classList.remove('is-highlight');
+          els.hudInstructions.textContent =
+            'A / D or Arrows Move · W / Space Jump · S Drop · E Inspect · R Restart';
+        }
       }
     }
 

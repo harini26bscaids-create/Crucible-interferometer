@@ -13,9 +13,15 @@
 
     let activeLevel = null;
     let nodes = [];
-    let nearbyNodeId = null;
+    let nearbyNode = null;
     let stateLabel = 'STANDBY';
     let lastInteractionTime = 0;
+    let targetsLocked = 0;
+    let targetsTotal = 1;
+    let coolingStatus = 'NOMINAL';
+    let coolingLevel = 'nominal';
+    let showTimer = false;
+    let timeRemainingSec = 0;
 
     function loadLevel(level) {
       activeLevel = level;
@@ -24,8 +30,16 @@
         pulse: 0,
         active: node.type === 'emitter'
       }));
-      nearbyNodeId = null;
+      nearbyNode = null;
       stateLabel = 'STANDBY';
+      const cfg = level.puzzleConfig || {};
+      targetsLocked = 0;
+      targetsTotal = cfg.requiredDetectors || 1;
+      coolingStatus = cfg.coolingStatus || 'NOMINAL';
+      coolingLevel = (cfg.coolingLevel || 'nominal').toLowerCase();
+      const limit = Number(cfg.timeLimitSec || 0);
+      showTimer = limit > 0;
+      timeRemainingSec = limit;
     }
 
     function findNearestNode(x, y, maxRadius) {
@@ -53,13 +67,17 @@
         }
       }
 
+      if (showTimer && player) {
+        timeRemainingSec = Math.max(0, timeRemainingSec - dt);
+      }
+
       if (!player) {
-        nearbyNodeId = null;
+        nearbyNode = null;
         return;
       }
 
       const nearest = findNearestNode(player.x, player.y, INTERACT_RADIUS);
-      nearbyNodeId = nearest ? nearest.id : null;
+      nearbyNode = nearest ? { id: nearest.id, label: nearest.label, type: nearest.type } : null;
 
       // TODO: Implement coherent beam ray-casting, mirror reflection,
       // phase-shift accumulation, and detector lock-on evaluation here.
@@ -101,7 +119,14 @@
     function getState() {
       return {
         label: stateLabel,
-        nearbyNodeId,
+        nearbyNodeId: nearbyNode ? nearbyNode.id : null,
+        nearbyNode: nearbyNode ? { ...nearbyNode } : null,
+        targetsLocked,
+        targetsTotal,
+        coolingStatus,
+        coolingLevel,
+        showTimer,
+        timeRemainingSec,
         lastInteractionTime,
         nodes: nodes.map((node) => ({ ...node }))
       };

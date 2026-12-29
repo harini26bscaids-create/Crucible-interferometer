@@ -490,18 +490,16 @@ kbd {
 }
 
 /* --------------------------------------------------------------------------
-   HUD
+   Industrial Gameplay HUD
    -------------------------------------------------------------------------- */
 .hud {
   position: absolute;
-  top: 14px;
-  left: 16px;
-  right: 16px;
+  inset: 0;
   z-index: 15;
   display: flex;
+  flex-direction: column;
   justify-content: space-between;
-  align-items: center;
-  gap: 12px;
+  padding: 10px 14px;
   pointer-events: none;
 }
 
@@ -509,22 +507,131 @@ kbd {
   display: none;
 }
 
-.hud-cluster {
+.hud-top {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hud-bottom {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.hud-panel {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
+  padding: 7px 12px;
+  background: linear-gradient(180deg, rgba(22, 27, 35, 0.92) 0%, rgba(12, 15, 20, 0.95) 100%);
+  border: 1px solid rgba(240, 148, 54, 0.42);
+  border-radius: 4px;
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.55),
+    0 0 12px rgba(240, 148, 54, 0.14),
+    inset 0 1px 0 rgba(255, 212, 132, 0.16);
+  backdrop-filter: blur(4px);
   pointer-events: auto;
 }
 
-.hud-chip {
-  display: inline-flex;
+.hud-panel::before,
+.hud-panel::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(200, 142, 72, 0.65);
+}
+
+.hud-panel::before {
+  left: 4px;
+}
+
+.hud-panel::after {
+  right: 4px;
+}
+
+.hud-brand {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 14px;
+}
+
+.hud-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hud-code {
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: rgba(240, 148, 54, 0.18);
+  border: 1px solid rgba(240, 148, 54, 0.45);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--amber-hot);
+}
+
+.hud-game-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--text-primary);
+}
+
+.hud-level-row {
+  display: flex;
   align-items: center;
   gap: 7px;
-  padding: 6px 11px;
-  background: rgba(14, 17, 22, 0.84);
-  border: 1px solid rgba(127, 90, 48, 0.45);
-  border-radius: 4px;
-  backdrop-filter: blur(4px);
+}
+
+.hud-level-pill {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--teal);
+}
+
+.hud-level-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.hud-telemetry {
+  gap: 12px;
+  border-color: rgba(58, 209, 200, 0.36);
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.55),
+    0 0 12px rgba(58, 209, 200, 0.12),
+    inset 0 1px 0 rgba(124, 251, 243, 0.12);
+}
+
+.hud-stat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-stat[hidden] {
+  display: none;
+}
+
+.hud-divider {
+  width: 1px;
+  height: 22px;
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .hud-label {
@@ -536,13 +643,152 @@ kbd {
 
 .hud-value {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-primary);
 }
 
-.hud-mono .hud-value {
+.hud-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-mini-bar {
+  width: 56px;
+  height: 6px;
+  background: #0a0d12;
+  border: 1px solid var(--border-steel);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.hud-mini-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #1d8a86 0%, var(--teal) 100%);
+  box-shadow: 0 0 8px rgba(58, 209, 200, 0.65);
+  transition: width 0.25s ease;
+}
+
+.hud-hazard-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  border: 1px solid rgba(58, 209, 200, 0.4);
+  background: rgba(58, 209, 200, 0.12);
+  color: var(--teal);
+}
+
+.hazard-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 7px currentColor;
+}
+
+.hud-hazard-badge[data-hazard="elevated"] {
+  border-color: rgba(240, 148, 54, 0.55);
+  background: rgba(240, 148, 54, 0.15);
+  color: var(--amber-hot);
+}
+
+.hud-hazard-badge[data-hazard="critical"] {
+  border-color: rgba(240, 100, 100, 0.7);
+  background: rgba(240, 100, 100, 0.18);
+  color: #ff9c9c;
+  animation: pulseDot 0.9s ease-in-out infinite;
+}
+
+.hud-controls {
+  gap: 8px;
+  padding: 6px 10px;
+}
+
+.btn-hud {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 3px;
+  border: 1px solid var(--border-brass);
+  background: rgba(22, 27, 35, 0.95);
+  color: var(--amber-hot);
   font-family: var(--font-mono);
   font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.btn-hud:hover {
+  background: rgba(240, 148, 54, 0.2);
+  border-color: var(--amber);
+  box-shadow: 0 0 10px rgba(240, 148, 54, 0.28);
+}
+
+.btn-hud-glyph {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.btn-hud-key {
+  padding: 1px 4px;
+  border-radius: 2px;
+  background: #0d1015;
+  border: 1px solid var(--border-steel);
+  color: var(--text-muted);
+  font-size: 9px;
+}
+
+.hud-instructions {
+  padding: 6px 14px;
+  gap: 8px;
+  border-color: rgba(127, 90, 48, 0.45);
+}
+
+.hud-instructions.is-highlight {
+  border-color: rgba(58, 209, 200, 0.72);
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.55),
+    0 0 14px rgba(58, 209, 200, 0.26);
+}
+
+.instr-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 6px var(--amber);
+}
+
+.hud-instructions.is-highlight .instr-dot {
+  background: var(--teal);
+  box-shadow: 0 0 8px var(--teal);
+}
+
+.instr-text {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.hud-instructions.is-highlight .instr-text {
+  color: #b8fff9;
 }
 
 .accent-teal {
@@ -553,31 +799,12 @@ kbd {
   color: var(--amber-hot);
 }
 
-.btn-icon {
-  appearance: none;
-  width: 34px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  border-radius: 4px;
-  border: 1px solid var(--border-brass);
-  background: rgba(20, 24, 31, 0.9);
-  color: var(--amber-hot);
-  font-size: 11px;
-  letter-spacing: -1px;
-  cursor: pointer;
-}
-
-.btn-icon:hover {
-  background: rgba(240, 148, 54, 0.18);
-}
-
 /* --------------------------------------------------------------------------
    Toasts & Error Banner
    -------------------------------------------------------------------------- */
 .toast-container {
   position: absolute;
-  bottom: 20px;
+  bottom: 52px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 30;

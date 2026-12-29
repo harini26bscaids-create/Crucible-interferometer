@@ -194,8 +194,10 @@
 
       if (state === GameState.PLAYING || state === GameState.PAUSED) {
         ui.updateHUD({
-          levelName: activeLevel.name,
-          puzzleLabel: puzzles.getState().label,
+          gameTitle: Config.TITLE,
+          levelIndex: activeLevel.index,
+          levelName: activeLevel.subtitle || activeLevel.name,
+          puzzleState: puzzles.getState(),
           player: player.getState(),
           pointer: input.getPointer(),
           fps: currentFps

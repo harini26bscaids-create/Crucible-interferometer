@@ -14,18 +14,18 @@
       subtitle: 'Crucible Foundry Sandbox',
       // Elevated steel calibration platform centered inside the molten-lava foundry chasm.
       bounds: { x: 196, y: 204, w: 888, h: 408 },
-      spawn: { x: 348, y: 492 },
+      spawn: { x: 356, y: 592 },
       walls: [
-        // Heavy riveted thermal-baffle manifolds anchored on the platform deck.
-        { id: 'pillar-north', x: 548, y: 250, w: 184, h: 34, label: 'BAFFLE-N' },
-        { id: 'pillar-south', x: 548, y: 528, w: 184, h: 34, label: 'BAFFLE-S' }
+        // Stepped riveted steel platforms reachable via jumping.
+        { id: 'pillar-north', x: 548, y: 404, w: 184, h: 24, label: 'BAFFLE-N' },
+        { id: 'pillar-south', x: 548, y: 516, w: 184, h: 24, label: 'BAFFLE-S' }
       ],
-      // Optical anchor pedestals aligned cleanly along orthogonal brass deck channels.
+      // Optical anchor pedestals positioned on floor and platforms for E-key inspection.
       puzzleNodes: [
-        { id: 'emitter-alpha', type: 'emitter', x: 276, y: 344, angleDeg: 0, label: 'SRC-A' },
-        { id: 'mirror-north', type: 'mirror', x: 640, y: 344, angleDeg: 135, label: 'M-01' },
-        { id: 'splitter-main', type: 'splitter', x: 640, y: 436, angleDeg: 45, label: 'BS-01' },
-        { id: 'receiver-core', type: 'receiver', x: 1004, y: 436, angleDeg: 180, label: 'DET-01' }
+        { id: 'emitter-alpha', type: 'emitter', x: 276, y: 564, angleDeg: 0, label: 'SRC-A' },
+        { id: 'mirror-north', type: 'mirror', x: 640, y: 374, angleDeg: 135, label: 'M-01' },
+        { id: 'splitter-main', type: 'splitter', x: 640, y: 486, angleDeg: 45, label: 'BS-01' },
+        { id: 'receiver-core', type: 'receiver', x: 1004, y: 564, angleDeg: 180, label: 'DET-01' }
       ],
       // Metadata for future puzzle rules (not enforced yet).
       puzzleConfig: {

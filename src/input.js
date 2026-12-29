@@ -11,6 +11,7 @@
     moveDown: ['KeyS', 'ArrowDown'],
     moveLeft: ['KeyA', 'ArrowLeft'],
     moveRight: ['KeyD', 'ArrowRight'],
+    jump: ['KeyW', 'ArrowUp', 'Space'],
     interact: ['KeyE'],
     reset: ['KeyR'],
     pause: ['KeyP', 'Escape'],

@@ -73,7 +73,7 @@
     function startPlay() {
       if (state === GameState.LOADING) return;
       setState(GameState.PLAYING);
-      ui.showToast('Calibration Bay 01 active — move probe with WASD / Arrows.', 'amber');
+      ui.showToast('Calibration Bay 01 active — A/D or Arrows to move, W/Up/Space to jump.', 'amber');
     }
 
     function togglePause() {
@@ -137,6 +137,7 @@
       }
 
       if (input.consumeAction('interact')) {
+        player.triggerInteract();
         const p = player.getState();
         const result = puzzles.interactNear(p.x, p.y);
         if (!result.interacted) {

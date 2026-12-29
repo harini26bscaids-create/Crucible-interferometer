@@ -204,9 +204,8 @@
         px(deckCtx, ox - 1, oy - 1, w + 2, h + 2, '#5c4124');
         px(deckCtx, ox, oy, w, h, '#141c20');
       };
-      drawChannel(138, 172, 320, 172);
-      drawChannel(320, 172, 320, 218);
-      drawChannel(320, 218, 502, 218);
+      drawChannel(138, 282, 502, 282);
+      drawChannel(320, 187, 320, 282);
 
       deckCtx.restore();
 
@@ -861,35 +860,134 @@
     }
 
     // -----------------------------------------------------------------------
-    // LAYER 4: PLAYER (Hovering Calibration Probe)
+    // LAYER 4: PLAYER (Animated Pixel-Art Industrial Explorer)
     // -----------------------------------------------------------------------
     function renderPlayerLayer(scene, timeSec) {
       const player = scene.player;
       const x = Math.floor(player.x / PIXEL_SCALE);
-      const bob = Math.round(Math.sin(timeSec * 5) * 1.2);
-      const y = Math.floor(player.y / PIXEL_SCALE) + bob;
-      const baseY = Math.floor(player.y / PIXEL_SCALE);
+      const y = Math.floor(player.y / PIXEL_SCALE);
+      const footY = y + Math.floor((player.height * 0.5) / PIXEL_SCALE); // y + 10
+      const anim = player.animState || 'idle';
+      const t = player.animTime || 0;
+      const facing = player.facing || 1;
 
-      px(bctx, x - 6, baseY + 6, 12, 4, 'rgba(0, 0, 0, 0.45)');
-      px(bctx, x - 4, baseY + 7, 8, 2, 'rgba(0, 0, 0, 0.3)');
+      // Grounded shadow (scales subtly when airborne).
+      if (player.grounded) {
+        px(bctx, x - 6, footY - 1, 12, 3, 'rgba(0, 0, 0, 0.48)');
+      } else {
+        px(bctx, x - 4, footY - 1, 8, 2, 'rgba(0, 0, 0, 0.25)');
+      }
 
-      const jet = Math.floor(Math.sin(timeSec * 24) * 1) + 2;
-      px(bctx, x - 2, y + 6, 4, jet, '#3ad1c8');
-      px(bctx, x - 1, y + 6, 2, Math.max(1, jet - 1), '#d6fffc');
+      // Animation frame offsets.
+      let bobY = 0;
+      let leftLegX = -3;
+      let leftLegY = 5;
+      let rightLegX = 1;
+      let rightLegY = 5;
+      let armAngle = 0;
+      let coatFlare = 0;
 
-      drawPixelCircle(bctx, x, y, 8, '#0c0f14');
-      drawPixelCircle(bctx, x, y, 7, player.collided ? '#9c4330' : '#2d3545');
-      px(bctx, x - 6, y - 2, 12, 4, '#6e4e2a');
-      px(bctx, x - 5, y - 1, 10, 2, '#b88340');
-      px(bctx, x - 3, y - 6, 6, 1, '#687690');
+      if (anim === 'idle') {
+        bobY = Math.round(Math.sin(t * 3.5) * 0.6);
+      } else if (anim === 'walking') {
+        const frame = Math.floor(t * 11) % 4;
+        if (frame === 0) {
+          bobY = -1;
+          leftLegX = -4;
+          rightLegX = 2;
+          armAngle = -1;
+        } else if (frame === 1) {
+          bobY = 0;
+          leftLegX = -2;
+          rightLegX = 0;
+          armAngle = 0;
+        } else if (frame === 2) {
+          bobY = -1;
+          leftLegX = 1;
+          rightLegX = -3;
+          armAngle = 1;
+        } else {
+          bobY = 0;
+          leftLegX = -1;
+          rightLegX = 1;
+          armAngle = 0;
+        }
+      } else if (anim === 'jumping') {
+        const rising = player.vy < 0;
+        bobY = rising ? -1 : 1;
+        leftLegX = -4;
+        leftLegY = rising ? 4 : 5;
+        rightLegX = 1;
+        rightLegY = rising ? 3 : 5;
+        coatFlare = rising ? 1 : -1;
+      } else if (anim === 'interacting') {
+        bobY = 1;
+        leftLegX = -3;
+        rightLegX = 2;
+        armAngle = 2;
+      }
 
-      px(bctx, x - 2, y - 2, 4, 4, '#f07b1c');
-      px(bctx, x - 1, y - 1, 2, 2, '#ffe894');
+      bctx.save();
+      bctx.translate(x, y + bobY);
+      bctx.scale(facing, 1);
 
-      const lx = x + Math.round(Math.cos(player.angle) * 5);
-      const ly = y + Math.round(Math.sin(player.angle) * 5);
-      px(bctx, lx - 1, ly - 1, 3, 3, '#102426');
-      px(bctx, lx - 1, ly - 1, 2, 2, '#56f5ec');
+      // Crucible steam/ember backpack behind torso.
+      px(bctx, -6, -4, 4, 9, '#3d2817');
+      px(bctx, -5, -3, 3, 7, '#7c5228');
+      px(bctx, -5, -2, 2, 3, '#f07c1c');
+      px(bctx, -5, -1, 1, 2, '#ffe588');
+      // Small thruster/steam puff when jumping upward.
+      if (anim === 'jumping' && player.vy < 0) {
+        const flame = Math.floor(Math.sin(timeSec * 28) * 1) + 2;
+        px(bctx, -5, 5, 2, flame, '#ff9d2e');
+        px(bctx, -5, 5, 1, Math.max(1, flame - 1), '#fff0a8');
+      }
+
+      // Boots / legs.
+      px(bctx, leftLegX, leftLegY, 3, 5, '#191d26');
+      px(bctx, leftLegX, leftLegY + 3, 4, 2, '#3d2d20');
+      px(bctx, rightLegX, rightLegY, 3, 5, '#252c38');
+      px(bctx, rightLegX, rightLegY + 3, 4, 2, '#594028');
+
+      // Heavy industrial foundry coat & torso.
+      px(bctx, -4, -4, 8, 10, '#222834');
+      px(bctx, -3, -3, 6, 8, '#364052');
+      // Coat hem flare during jump.
+      if (coatFlare !== 0) {
+        px(bctx, -5, 4 + coatFlare, 2, 2, '#2b3342');
+      }
+      // Brass belt & chest buckle.
+      px(bctx, -4, 2, 8, 2, '#6b4824');
+      px(bctx, 0, 2, 2, 2, '#d49c48');
+
+      // Brass-trimmed foundry helmet & glowing cyan optical goggles.
+      px(bctx, -4, -10, 8, 6, '#5c3f22');
+      px(bctx, -3, -10, 6, 2, '#9e7038');
+      px(bctx, -2, -9, 4, 1, '#cfa154');
+      // Helmet brim & dark face shadow.
+      px(bctx, -3, -7, 7, 3, '#171b22');
+      // Glowing cyan goggle visor.
+      px(bctx, 0, -7, 4, 2, '#229e98');
+      px(bctx, 1, -7, 3, 1, '#7cfbf3');
+
+      // Front arm + tool during interaction!
+      if (anim === 'interacting') {
+        // Extended arm reaching forward with brass calibration wrench/scanner.
+        px(bctx, 2, -2, 6, 2, '#4a5568');
+        px(bctx, 7, -3, 5, 3, '#b88340');
+        px(bctx, 10, -2, 3, 2, '#56f5ec');
+        // Spark pulse at tool tip.
+        const spark = Math.floor(Math.sin(t * 28) * 1.5);
+        px(bctx, 12 + spark, -3, 2, 2, '#ffe894');
+        px(bctx, 11, -1 + spark, 2, 2, '#3ad1c8');
+      } else {
+        const armY = -2 + (armAngle > 0 ? 1 : armAngle < 0 ? -1 : 0);
+        const armX = armAngle > 0 ? 2 : armAngle < 0 ? 0 : 1;
+        px(bctx, armX, armY, 3, 5, '#424c5e');
+        px(bctx, armX, armY + 4, 3, 2, '#9e7038');
+      }
+
+      bctx.restore();
     }
 
     // -----------------------------------------------------------------------

@@ -96,6 +96,76 @@
     }
 
     /**
+     * Resolves a platformer entity (center x/y, width/height, velocity vx/vy)
+     * against the playable bay bounds and elevated platforms.
+     */
+    function resolvePlatformerEntity(entity, prevY, level, options) {
+      const opts = options || {};
+      const bounds = level.bounds;
+      const halfW = entity.width * 0.5;
+      const halfH = entity.height * 0.5;
+
+      let x = entity.x;
+      let y = entity.y;
+      let vx = entity.vx;
+      let vy = entity.vy;
+      let grounded = false;
+      let onPlatformId = null;
+      let collided = false;
+
+      // Keep explorer strictly within horizontal playable walls.
+      const minX = bounds.x + halfW;
+      const maxX = bounds.x + bounds.w - halfW;
+      if (x < minX) {
+        x = minX;
+        if (vx < 0) vx = 0;
+        collided = true;
+      } else if (x > maxX) {
+        x = maxX;
+        if (vx > 0) vx = 0;
+        collided = true;
+      }
+
+      // Keep explorer below top ceiling of playable bay.
+      const minY = bounds.y + halfH;
+      if (y < minY) {
+        y = minY;
+        if (vy < 0) vy = 0;
+        collided = true;
+      }
+
+      // Check elevated platforms (one-way landing from above unless marked solid).
+      const platforms = level.walls || [];
+      const prevBottom = prevY + halfH;
+      const currBottom = y + halfH;
+
+      if (!opts.dropThrough && vy >= 0) {
+        for (let i = 0; i < platforms.length; i += 1) {
+          const p = platforms[i];
+          const horizOverlap = x + halfW > p.x + 2 && x - halfW < p.x + p.w - 2;
+          if (horizOverlap && prevBottom <= p.y + 6 && currBottom >= p.y) {
+            y = p.y - halfH;
+            vy = 0;
+            grounded = true;
+            onPlatformId = p.id || 'platform';
+            break;
+          }
+        }
+      }
+
+      // Land on main steel bay floor.
+      const floorY = bounds.y + bounds.h;
+      if (y + halfH >= floorY) {
+        y = floorY - halfH;
+        if (vy > 0) vy = 0;
+        grounded = true;
+        onPlatformId = 'bay-floor';
+      }
+
+      return { x, y, vx, vy, grounded, onPlatformId, collided };
+    }
+
+    /**
      * Ray-segment intersection utility reserved for future laser beam tracing.
      * TODO: Use in PuzzlesModule once active beam reflection gameplay is added.
      */
@@ -129,6 +199,7 @@
       circleOverlap,
       resolveCircleVsAABB,
       resolveEntityAgainstLevel,
+      resolvePlatformerEntity,
       intersectRaySegment
     };
   }

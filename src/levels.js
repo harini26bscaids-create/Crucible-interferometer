@@ -49,9 +49,35 @@
           w: 108,
           h: 22,
           flowDir: -1,
+          phaseOffset: 0,
           state: 'molten',
           crustProgress: 0,
           controllerNodeId: 'splitter-main'
+        }
+      ],
+      // Mechanical wave-splitters mounted on rails beside molten channels.
+      waveSplitters: [
+        {
+          id: 'wave-splitter-west',
+          label: 'WS-01',
+          channelId: 'slag-channel-west',
+          positionIndex: 0,
+          positions: [
+            { x: 400, y: 556, flowDir: 1, phaseOffset: 0, modeLabel: 'FWD · 0°' },
+            { x: 476, y: 556, flowDir: -1, phaseOffset: Math.PI, modeLabel: 'REV · 180°' },
+            { x: 544, y: 556, flowDir: 1, phaseOffset: Math.PI * 0.5, modeLabel: 'QUAD · 90°' }
+          ]
+        },
+        {
+          id: 'wave-splitter-east',
+          label: 'WS-02',
+          channelId: 'slag-channel-east',
+          positionIndex: 0,
+          positions: [
+            { x: 742, y: 556, flowDir: -1, phaseOffset: 0, modeLabel: 'REV · 0°' },
+            { x: 814, y: 556, flowDir: 1, phaseOffset: Math.PI * 0.5, modeLabel: 'FWD · 90°' },
+            { x: 888, y: 556, flowDir: -1, phaseOffset: Math.PI, modeLabel: 'REV · 180°' }
+          ]
         }
       ],
       // Metadata for future puzzle rules (not enforced yet).

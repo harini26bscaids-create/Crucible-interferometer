@@ -762,6 +762,7 @@
         const h = Math.floor(ch.h / PIXEL_SCALE);
         const crust = Math.max(0, Math.min(1, ch.crustProgress || 0));
         const flowDir = ch.flowDir || 1;
+        const phase = ch.phaseOffset || 0;
 
         // Cast-iron recessed trough border.
         px(bctx, x - 3, y - 2, w + 6, h + 4, '#0d1016');
@@ -777,7 +778,7 @@
         bctx.fillStyle = grad;
         bctx.fillRect(x, y, w, h);
 
-        // Flowing molten material & animated surface ripples.
+        // Flowing molten material & phase-shifted animated surface ripples.
         if (crust < 0.98) {
           const scroll = Math.floor(timeSec * 24 * flowDir);
           bctx.save();
@@ -787,14 +788,14 @@
 
           for (let sx = -16; sx < w + 16; sx += 12) {
             const rx = x + ((sx + scroll) % (w + 16) + (w + 16)) % (w + 16) - 8;
-            const waveY = Math.floor(Math.sin(timeSec * 6 + sx * 0.4) * 1.5);
+            const waveY = Math.floor(Math.sin(timeSec * 6 * flowDir + sx * 0.4 + phase) * 1.5);
             px(bctx, rx, y + 3 + waveY, 6, 2, '#ffda6b');
             px(bctx, rx + 2, y + 6 - waveY, 5, 1, '#fff6bd');
           }
 
           // Surface ripple crests along top edge.
           for (let bx = x + 3; bx < x + w - 4; bx += 9) {
-            const rip = Math.floor(Math.sin(timeSec * 7 + bx * 0.35) * 1.3);
+            const rip = Math.floor(Math.sin(timeSec * 7 * flowDir + bx * 0.35 + phase) * 1.4);
             px(bctx, bx, y + 1 + Math.max(0, rip), 3, 1, '#ffe98a');
           }
           bctx.restore();
@@ -943,6 +944,100 @@
           px(bctx, x - 19, y - 24, 38, 1, '#3ad1c8');
           bctx.fillStyle = '#ffd978';
           bctx.fillText('[E] PING', x, y - 22);
+        }
+      }
+
+      drawWaveSplitters(puzzleState, timeSec);
+    }
+
+    function drawWaveSplitters(puzzleState, timeSec) {
+      const splitters = puzzleState.splitters || [];
+      for (let i = 0; i < splitters.length; i += 1) {
+        const sp = splitters[i];
+        const stops = sp.positions || [];
+        if (stops.length === 0) continue;
+
+        // Compute rail span across predefined stop positions.
+        let minX = stops[0].x;
+        let maxX = stops[0].x;
+        for (let s = 1; s < stops.length; s += 1) {
+          if (stops[s].x < minX) minX = stops[s].x;
+          if (stops[s].x > maxX) maxX = stops[s].x;
+        }
+        const railStartX = Math.floor(minX / PIXEL_SCALE) - 8;
+        const railEndX = Math.floor(maxX / PIXEL_SCALE) + 8;
+        const railY = Math.floor(sp.y / PIXEL_SCALE) - 6;
+
+        // Overhead steel & brass track rail.
+        px(bctx, railStartX, railY, railEndX - railStartX, 3, '#171b24');
+        px(bctx, railStartX, railY + 1, railEndX - railStartX, 1, '#4e586e');
+        px(bctx, railStartX - 2, railY - 1, 3, 5, '#684a28');
+        px(bctx, railEndX - 1, railY - 1, 3, 5, '#684a28');
+
+        // Predefined stop notches along the rail.
+        for (let s = 0; s < stops.length; s += 1) {
+          const sx = Math.floor(stops[s].x / PIXEL_SCALE);
+          const isCurrent = s === sp.positionIndex;
+          px(bctx, sx - 2, railY - 1, 4, 5, '#0f1218');
+          px(bctx, sx - 1, railY, 2, 3, isCurrent ? '#56f5ec' : '#7d5628');
+        }
+
+        // Smoothly animated carriage position.
+        const x = Math.floor(sp.x / PIXEL_SCALE);
+        const y = Math.floor(sp.y / PIXEL_SCALE);
+        const isNearby = puzzleState.nearbySplitterId === sp.id;
+
+        if (sp.pulse > 0) {
+          const pr = 11 + (1 - sp.pulse) * 18;
+          bctx.strokeStyle = `rgba(86, 245, 236, ${(sp.pulse * 0.85).toFixed(3)})`;
+          bctx.lineWidth = 1;
+          bctx.beginPath();
+          bctx.arc(x, y, Math.floor(pr), 0, Math.PI * 2);
+          bctx.stroke();
+        }
+
+        if (isNearby) {
+          bctx.strokeStyle = '#ffd478';
+          bctx.lineWidth = 1;
+          bctx.beginPath();
+          bctx.arc(x, y, 14 + Math.floor(Math.sin(timeSec * 6) * 1.2), 0, Math.PI * 2);
+          bctx.stroke();
+        }
+
+        // Rail trolley rollers.
+        px(bctx, x - 6, railY - 1, 4, 4, '#8f6230');
+        px(bctx, x + 2, railY - 1, 4, 4, '#8f6230');
+
+        // Cast-iron wave-splitter housing & brass trim.
+        px(bctx, x - 8, y - 4, 16, 11, '#141820');
+        px(bctx, x - 7, y - 3, 14, 9, isNearby ? '#2b4752' : '#262d3b');
+        px(bctx, x - 7, y - 3, 14, 1, '#58647c');
+        px(bctx, x - 8, y + 6, 16, 2, '#6b4926');
+
+        // Rotating harmonic gear wheel driven by sp.gearPhase.
+        drawGear(atlas.gearSmallCopper, x, y + 1, sp.gearPhase || 0);
+
+        // Phase-shifted cyan resonator core + twin emitter prongs dipping toward channel.
+        const coreGlow = 0.65 + Math.sin(timeSec * 6 + (sp.phaseOffset || 0)) * 0.35;
+        px(bctx, x - 2, y - 1, 4, 4, `rgba(86, 245, 236, ${coreGlow.toFixed(2)})`);
+        px(bctx, x - 5, y + 7, 2, 5, '#4c351e');
+        px(bctx, x + 3, y + 7, 2, 5, '#4c351e');
+        px(bctx, x - 5, y + 11, 2, 2, '#56f5ec');
+        px(bctx, x + 3, y + 11, 2, 2, '#56f5ec');
+
+        // Label & active mode tag.
+        bctx.font = 'bold 5px "Cascadia Code", Consolas, monospace';
+        bctx.textAlign = 'center';
+        bctx.textBaseline = 'bottom';
+        bctx.fillStyle = isNearby ? '#ffd978' : '#9eeae5';
+        bctx.fillText(sp.label, x, railY - 3);
+
+        if (isNearby) {
+          px(bctx, x - 21, railY - 19, 42, 9, 'rgba(12, 16, 22, 0.92)');
+          px(bctx, x - 21, railY - 19, 42, 1, '#ffd478');
+          bctx.textBaseline = 'top';
+          bctx.fillStyle = '#ffd978';
+          bctx.fillText('[E] SHIFT', x, railY - 17);
         }
       }
     }

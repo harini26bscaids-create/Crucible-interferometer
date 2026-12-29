@@ -206,7 +206,10 @@
       }
 
       if (els.hudInstructionsPanel && els.hudInstructions) {
-        if (pState.nearbyNode) {
+        if (pState.nearbySplitter) {
+          els.hudInstructionsPanel.classList.add('is-highlight');
+          els.hudInstructions.textContent = `Press [E] to shift ${pState.nearbySplitter.label} (${pState.nearbySplitter.modeLabel})`;
+        } else if (pState.nearbyNode) {
           els.hudInstructionsPanel.classList.add('is-highlight');
           els.hudInstructions.textContent = `Press [E] to inspect ${pState.nearbyNode.label} (${pState.nearbyNode.type})`;
         } else {

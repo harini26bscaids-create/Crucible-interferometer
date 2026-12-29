@@ -53,6 +53,7 @@
         onStart: startPlay,
         onTogglePause: togglePause,
         onReset: resetBay,
+        onRestartLevel: restartFailedLevel,
         onReturnMenu: returnToMenu
       }
     });
@@ -95,9 +96,16 @@
       if (!activeLevel) return;
       puzzles.reset();
       player.spawn(activeLevel.spawn);
-      if (!silent) {
-        ui.showToast('Probe returned to spawn coordinates.');
+      if (state === GameState.FAILED) {
+        setState(GameState.PLAYING);
       }
+      if (!silent) {
+        ui.showToast('Bay reset — cooling timers and probe restored.');
+      }
+    }
+
+    function restartFailedLevel() {
+      resetBay(false);
     }
 
     function wireEvents() {
@@ -107,6 +115,19 @@
 
       bus.on('puzzle:hazardHit', (payload) => {
         ui.showToast(payload.message, 'amber');
+      });
+
+      bus.on('puzzle:coolingWarning', (payload) => {
+        ui.showToast(payload.message, 'amber');
+      });
+
+      bus.on('puzzle:penalty', (payload) => {
+        ui.showToast(payload.reason, 'amber');
+      });
+
+      bus.on('puzzle:levelFailed', (payload) => {
+        ui.setFailReason(payload.reason);
+        setState(GameState.FAILED);
       });
 
       bus.on('puzzle:channelStabilized', (payload) => {
@@ -129,6 +150,13 @@
       if (state === GameState.MENU) {
         if (input.consumeAction('confirm')) {
           startPlay();
+        }
+        return;
+      }
+
+      if (state === GameState.FAILED) {
+        if (input.consumeAction('reset') || input.consumeAction('confirm')) {
+          restartFailedLevel();
         }
         return;
       }
@@ -208,7 +236,14 @@
         elapsedSec
       );
 
-      if (state === GameState.PLAYING || state === GameState.PAUSED) {
+      if (state === GameState.FAILED) {
+        if (input.consumeAction('reset') || input.consumeAction('confirm')) {
+          restartFailedLevel();
+        }
+        return;
+      }
+
+      if (state === GameState.PLAYING || state === GameState.PAUSED || state === GameState.FAILED) {
         ui.updateHUD({
           gameTitle: Config.TITLE,
           levelIndex: activeLevel.index,
@@ -232,7 +267,7 @@
       const dt = Math.min(Math.max(rawDt, 0), Config.MAX_DT);
       lastTimestamp = timestamp;
 
-      if (state !== GameState.PAUSED) {
+      if (state !== GameState.PAUSED && state !== GameState.FAILED) {
         elapsedSec += dt;
       }
 

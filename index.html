@@ -175,6 +175,24 @@
       </div>
     </div>
 
+    <!-- Failed Level Overlay -->
+    <div id="fail-screen" class="overlay fail-screen" hidden>
+      <div class="pause-card fail-card">
+        <div class="foundry-badge is-danger">
+          <span class="badge-dot is-danger"></span>
+          <span>THERMAL LOCKOUT</span>
+        </div>
+        <h2 class="pause-title">SLAG COOLED</h2>
+        <p id="fail-reason" class="menu-desc">
+          A molten channel cooled before destructive interference could stabilize it.
+        </p>
+        <div class="pause-actions">
+          <button id="btn-fail-restart" class="btn btn-primary" type="button">Restart Bay (R)</button>
+          <button id="btn-fail-menu" class="btn btn-ghost" type="button">Return to Menu</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Non-blocking Toast Feedback -->
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
 

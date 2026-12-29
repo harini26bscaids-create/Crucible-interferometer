@@ -57,7 +57,13 @@
           sourceB: { amplitude: 1, direction: -1, phase: 0, propagation: 1 },
           state: 'molten',
           crustProgress: 0,
-          controllerNodeId: 'splitter-main'
+          controllerNodeId: 'splitter-main',
+          coolingTimer: {
+            enabled: true,
+            durationSec: 28,
+            warningSec: 8,
+            coolingSpeed: 0.45
+          }
         }
       ],
       // Mechanical wave-splitters mounted on rails beside molten channels.
@@ -153,11 +159,13 @@
           driverRingId: 'ring-west'
         }
       ],
-      // Metadata for future puzzle rules (not enforced yet).
+      // Level-wide puzzle & cooling hazard configuration.
       puzzleConfig: {
         mode: 'interference',
         targetPhaseShift: Math.PI,
-        requiredDetectors: 2
+        requiredDetectors: 2,
+        coolingSpeed: 0.45,
+        penaltySec: 3
       }
     }
   ];

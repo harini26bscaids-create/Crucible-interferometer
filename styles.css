@@ -121,6 +121,21 @@ body {
   box-shadow: 0 0 8px var(--amber-hot);
 }
 
+.foundry-badge.is-danger {
+  border-color: rgba(240, 100, 100, 0.55);
+  background: rgba(240, 100, 100, 0.14);
+  color: #ffb2b2;
+}
+
+.badge-dot.is-danger {
+  background: var(--danger);
+  box-shadow: 0 0 8px var(--danger);
+}
+
+.fail-card {
+  border-color: rgba(240, 100, 100, 0.55);
+}
+
 @keyframes pulseDot {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.45; transform: scale(0.8); }

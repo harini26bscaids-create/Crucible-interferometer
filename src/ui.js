@@ -31,6 +31,8 @@
       loadingModules: document.getElementById('loading-modules'),
       menuScreen: document.getElementById('menu-screen'),
       pauseScreen: document.getElementById('pause-screen'),
+      failScreen: document.getElementById('fail-screen'),
+      failReason: document.getElementById('fail-reason'),
       hud: document.getElementById('hud'),
       hudTitle: document.getElementById('hud-title'),
       hudLevelNum: document.getElementById('hud-level-num'),
@@ -49,6 +51,8 @@
       btnResume: document.getElementById('btn-resume'),
       btnReset: document.getElementById('btn-reset'),
       btnMenu: document.getElementById('btn-menu'),
+      btnFailRestart: document.getElementById('btn-fail-restart'),
+      btnFailMenu: document.getElementById('btn-fail-menu'),
       toastContainer: document.getElementById('toast-container'),
       errorBanner: document.getElementById('error-banner'),
       errorMessage: document.getElementById('error-message')
@@ -101,6 +105,16 @@
           if (callbacks.onReturnMenu) callbacks.onReturnMenu();
         });
       }
+      if (els.btnFailRestart) {
+        els.btnFailRestart.addEventListener('click', () => {
+          if (callbacks.onRestartLevel) callbacks.onRestartLevel();
+        });
+      }
+      if (els.btnFailMenu) {
+        els.btnFailMenu.addEventListener('click', () => {
+          if (callbacks.onReturnMenu) callbacks.onReturnMenu();
+        });
+      }
     }
 
     function init() {
@@ -142,6 +156,7 @@
         els.loadingScreen.classList.remove('is-fading-out');
         els.menuScreen.hidden = true;
         els.pauseScreen.hidden = true;
+        if (els.failScreen) els.failScreen.hidden = true;
         els.hud.hidden = true;
         return;
       }
@@ -156,7 +171,14 @@
 
       els.menuScreen.hidden = state !== GameState.MENU;
       els.pauseScreen.hidden = state !== GameState.PAUSED;
+      if (els.failScreen) els.failScreen.hidden = state !== GameState.FAILED;
       els.hud.hidden = state === GameState.MENU;
+    }
+
+    function setFailReason(reason) {
+      if (els.failReason && reason) {
+        els.failReason.textContent = reason;
+      }
     }
 
     function formatTimer(seconds) {
@@ -250,6 +272,7 @@
       init,
       updateLoadingProgress,
       setState,
+      setFailReason,
       updateHUD,
       showToast,
       showError

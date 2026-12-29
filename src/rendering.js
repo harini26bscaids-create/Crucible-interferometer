@@ -876,7 +876,16 @@
         bctx.textAlign = 'center';
         bctx.textBaseline = 'top';
         bctx.fillStyle = ch.stabilized ? '#8bfaf3' : (ch.hazardActive ? '#ffbe6b' : '#7cfbf3');
-        const statusTag = ch.stabilized ? `${ch.label} · STABLE` : ch.label;
+        let statusTag = ch.stabilized ? `${ch.label} · STABLE` : ch.label;
+        if (!ch.stabilized && ch.coolingTimer && ch.coolingTimer.enabled) {
+          const secs = Math.max(0, Math.ceil(ch.coolingTimer.remainingSec));
+          statusTag = `${ch.label} · ${secs}s`;
+          if (ch.coolingTimer.warningActive) {
+            const flash = Math.sin(timeSec * 14) > 0;
+            bctx.fillStyle = flash ? '#ff6464' : '#ffd478';
+            px(bctx, x - 3, y - 2, w + 6, 1, flash ? '#ff6464' : '#ff9d2e');
+          }
+        }
         bctx.fillText(statusTag, x + w * 0.5, y + h + 2);
       }
     }

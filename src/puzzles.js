@@ -36,6 +36,10 @@
     let hazardFlashTimer = 0;
     let showTimer = false;
     let timeRemainingSec = 0;
+    let defaultCoolingSpeed = 0.85;
+    let penaltySec = 3;
+    let failed = false;
+    let failReason = '';
 
     function normalizeChannel(ch) {
       const state = ch.state || 'molten';
@@ -49,6 +53,23 @@
       ch.crustProgress = progress;
       ch.phaseOffset = typeof ch.phaseOffset === 'number' ? ch.phaseOffset : 0;
       ch.flowDir = ch.flowDir === -1 ? -1 : 1;
+
+      if (ch.coolingTimer && ch.coolingTimer.enabled) {
+        const dur = Math.max(1, Number(ch.coolingTimer.durationSec || 25));
+        const warn = Math.max(1, Math.min(dur, Number(ch.coolingTimer.warningSec || 6)));
+        ch.coolingTimer = {
+          enabled: true,
+          durationSec: dur,
+          remainingSec: dur,
+          warningSec: warn,
+          coolingSpeed: Number(ch.coolingTimer.coolingSpeed || defaultCoolingSpeed),
+          warningActive: false,
+          warningEmitted: false,
+          expired: false
+        };
+      } else {
+        ch.coolingTimer = null;
+      }
 
       ch.sourceA = {
         amplitude: 1,
@@ -175,6 +196,12 @@
     function loadLevel(level) {
       activeLevel = level;
       simTime = 0;
+      const cfg = level.puzzleConfig || {};
+      defaultCoolingSpeed = Number(cfg.coolingSpeed || 0.85);
+      penaltySec = Number(cfg.penaltySec || 3);
+      failed = false;
+      failReason = '';
+
       nodes = (level.puzzleNodes || []).map((node) => ({
         ...node,
         pulse: 0,
@@ -192,14 +219,14 @@
       nearbyNode = null;
       nearbySplitter = null;
       stateLabel = 'STANDBY';
-      const cfg = level.puzzleConfig || {};
       targetsLocked = 0;
       targetsTotal = channels.length > 0 ? channels.length : (cfg.requiredDetectors || 1);
       coolingStatus = cfg.coolingStatus || 'NOMINAL';
       coolingLevel = (cfg.coolingLevel || 'nominal').toLowerCase();
       hazardFlashTimer = 0;
+      const hasChannelTimer = channels.some((ch) => ch.coolingTimer && ch.coolingTimer.enabled);
       const limit = Number(cfg.timeLimitSec || 0);
-      showTimer = limit > 0;
+      showTimer = limit > 0 || hasChannelTimer;
       timeRemainingSec = limit;
     }
 
@@ -326,11 +353,55 @@
           }
         }
 
+        const speed = (ch.coolingTimer && ch.coolingTimer.coolingSpeed) || defaultCoolingSpeed;
+
+        // Tick per-channel cooling hazard timer when enabled and not yet stabilized.
+        let minChannelTimer = Infinity;
+        if (ch.coolingTimer && ch.coolingTimer.enabled && !ch.stabilized && !failed) {
+          const ct = ch.coolingTimer;
+          ct.remainingSec = Math.max(0, ct.remainingSec - dt);
+          ct.warningActive = ct.remainingSec <= ct.warningSec;
+
+          if (ct.warningActive && !ct.warningEmitted) {
+            ct.warningEmitted = true;
+            if (bus) {
+              bus.emit('audio:sfx', {
+                cue: 'cooling_warning',
+                channelId: ch.id,
+                label: ch.label,
+                remainingSec: ct.remainingSec
+              });
+              bus.emit('puzzle:coolingWarning', {
+                channelId: ch.id,
+                label: ch.label,
+                message: `WARNING: ${ch.label} cooling rapidly — stabilize before thermal lockout!`
+              });
+            }
+          }
+
+          // Gradually form unstable crust during warning countdown to telegraph lockout.
+          if (ct.warningActive && !ch.manualOverride) {
+            const warnRatio = 1 - ct.remainingSec / Math.max(0.1, ct.warningSec);
+            ch.crustProgress = Math.max(ch.crustProgress, Math.min(0.65, warnRatio * 0.65));
+          }
+
+          if (ct.remainingSec <= 0 && !ct.expired) {
+            ct.expired = true;
+            triggerLevelFailure(`${ch.label} over-cooled before destructive interference stabilized it.`);
+          }
+
+          if (ct.remainingSec < minChannelTimer) {
+            minChannelTimer = ct.remainingSec;
+          }
+        } else if (ch.coolingTimer && ch.coolingTimer.enabled) {
+          ch.coolingTimer.warningActive = false;
+        }
+
         const target = ch.targetState === 'crusted' ? 1 : 0;
         if (ch.crustProgress < target) {
-          ch.crustProgress = Math.min(1, ch.crustProgress + crustRate * dt);
+          ch.crustProgress = Math.min(1, ch.crustProgress + speed * dt);
         } else if (ch.crustProgress > target) {
-          ch.crustProgress = Math.max(0, ch.crustProgress - crustRate * dt);
+          ch.crustProgress = Math.max(0, ch.crustProgress - speed * dt);
         }
 
         if (ch.crustProgress >= 0.99) {
@@ -348,10 +419,55 @@
         }
       }
 
+      // Sync HUD timer to lowest active channel cooling timer when no level-wide limit is set.
+      const activeTimers = channels.filter(
+        (c) => c.coolingTimer && c.coolingTimer.enabled && !c.stabilized
+      );
+      if (activeTimers.length > 0) {
+        showTimer = true;
+        timeRemainingSec = Math.min(...activeTimers.map((c) => c.coolingTimer.remainingSec));
+      }
+
       targetsLocked = stabilizedCount;
       if (channels.length > 0 && stabilizedCount === channels.length) {
         stateLabel = 'RESONANT LOCK';
       }
+    }
+
+    function triggerLevelFailure(reason) {
+      if (failed) return;
+      failed = true;
+      failReason = reason || 'Thermal slag lockout triggered.';
+      coolingStatus = 'LOCKOUT';
+      coolingLevel = 'critical';
+      stateLabel = 'FAILED';
+      if (bus) {
+        bus.emit('audio:sfx', { cue: 'level_failed', reason: failReason });
+        bus.emit('puzzle:levelFailed', { reason: failReason });
+      }
+    }
+
+    function applyCoolingPenalty(seconds, reason) {
+      const amount = typeof seconds === 'number' ? seconds : penaltySec;
+      let applied = false;
+      for (let i = 0; i < channels.length; i += 1) {
+        const ch = channels[i];
+        if (ch.coolingTimer && ch.coolingTimer.enabled && !ch.stabilized && !ch.coolingTimer.expired) {
+          ch.coolingTimer.remainingSec = Math.max(0, ch.coolingTimer.remainingSec - amount);
+          applied = true;
+        }
+      }
+      if (applied) {
+        hazardFlashTimer = Math.max(hazardFlashTimer, 0.9);
+        if (bus) {
+          bus.emit('audio:sfx', { cue: 'penalty_hit', amount });
+          bus.emit('puzzle:penalty', {
+            amount,
+            reason: reason || `Incorrect/slow action (-${amount}s cooling timer)`
+          });
+        }
+      }
+      return applied;
     }
 
     function updateSplitters(dt) {
@@ -402,9 +518,13 @@
 
       let nearMolten = false;
       let anyCooling = false;
+      let anyWarning = false;
       for (let i = 0; i < channels.length; i += 1) {
         const ch = channels[i];
         if (ch.state === 'cooling') anyCooling = true;
+        if (ch.coolingTimer && ch.coolingTimer.warningActive && !ch.stabilized) {
+          anyWarning = true;
+        }
         if (!ch.hazardActive) continue;
 
         const cx = Math.max(ch.x, Math.min(player.x, ch.x + ch.w));
@@ -416,7 +536,10 @@
         }
       }
 
-      if (nearMolten) {
+      if (anyWarning) {
+        coolingStatus = 'WARNING';
+        coolingLevel = 'critical';
+      } else if (nearMolten) {
         coolingStatus = 'ELEVATED';
         coolingLevel = 'elevated';
       } else if (anyCooling) {
@@ -495,6 +618,7 @@
           });
         }
       }
+      applyCoolingPenalty(penaltySec, `Molten hazard contact (-${penaltySec}s cooling time)`);
     }
 
     function rotateRingBySteps(ring, stepDelta) {
@@ -510,6 +634,9 @@
 
     function shiftSplitter(sp, stepDelta, isCoupled) {
       if (!sp.positions || sp.positions.length === 0) return null;
+      const targetCh = channels.find((item) => item.id === sp.channelId);
+      const wasStabilized = Boolean(targetCh && targetCh.stabilized);
+
       const delta = typeof stepDelta === 'number' ? stepDelta : 1;
       const count = sp.positions.length;
       sp.positionIndex = ((sp.positionIndex + delta) % count + count) % count;
@@ -525,6 +652,10 @@
       applySplitterToChannel(sp, true);
       lastInteractionTime = performance.now();
       stateLabel = 'ALIGNING';
+
+      if (!isCoupled && wasStabilized) {
+        applyCoolingPenalty(penaltySec, `Disrupted ${targetCh.label} lock (-${penaltySec}s cooling time)`);
+      }
 
       // Rotate linked puzzle ring and transfer torque through coupled gear train!
       const linkedRing = rings.find((r) => r.linkedSplitterId === sp.id);
@@ -663,6 +794,8 @@
         coolingLevel,
         showTimer,
         timeRemainingSec,
+        failed,
+        failReason,
         lastInteractionTime,
         nodes: nodes.map((node) => ({ ...node })),
         channels: channels.map((ch) => ({ ...ch })),
@@ -679,6 +812,7 @@
       loadLevel,
       update,
       notifyHazardHit,
+      applyCoolingPenalty,
       interactNear,
       interactAtPoint,
       reset,

@@ -10,7 +10,8 @@
     LOADING: 'LOADING',
     MENU: 'MENU',
     PLAYING: 'PLAYING',
-    PAUSED: 'PAUSED'
+    PAUSED: 'PAUSED',
+    FAILED: 'FAILED'
   });
 
   const Config = Object.freeze({

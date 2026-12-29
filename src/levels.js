@@ -264,7 +264,7 @@
       name: '03 · Gearbound Resonance',
       subtitle: 'Gearbound Resonance',
       isGuided: false,
-      guideText: '4-step coupled gear rings! Align RNG-W (2) and RNG-E (1) before the 8s sync window closes.',
+      guideText: '3-ring coupled gear train! Synchronize RNG-W, RNG-C, and RNG-E together.',
       bounds: { x: 196, y: 204, w: 888, h: 408 },
       spawn: { x: 356, y: 592 },
       walls: [
@@ -295,9 +295,9 @@
           controllerNodeId: 'emitter-g3',
           coolingTimer: {
             enabled: true,
-            durationSec: 22,
-            warningSec: 7,
-            criticalSec: 3.5,
+            durationSec: 26,
+            warningSec: 8,
+            criticalSec: 4,
             coolingSpeed: 0.72
           }
         },
@@ -310,7 +310,7 @@
           h: 22,
           flowDir: -1,
           phaseOffset: 0,
-          waveNumber: 1.12,
+          waveNumber: 1.1,
           sourceA: { amplitude: 1, direction: -1, phase: 0, propagation: 1 },
           sourceB: { amplitude: 1, direction: -1, phase: 0, propagation: 1 },
           state: 'molten',
@@ -318,9 +318,9 @@
           controllerNodeId: 'splitter-g3',
           coolingTimer: {
             enabled: true,
-            durationSec: 20,
-            warningSec: 7,
-            criticalSec: 3.5,
+            durationSec: 24,
+            warningSec: 8,
+            criticalSec: 4,
             coolingSpeed: 0.72
           }
         }
@@ -334,8 +334,8 @@
           positions: [
             { x: 396, y: 556, flowDir: 1, phaseOffset: 0, modeLabel: 'FWD · 0°' },
             { x: 448, y: 556, flowDir: -1, phaseOffset: Math.PI * 0.5, modeLabel: 'REV · 90°' },
-            { x: 498, y: 556, flowDir: -1, phaseOffset: Math.PI, modeLabel: 'REV · 180°' },
-            { x: 548, y: 556, flowDir: 1, phaseOffset: Math.PI * 1.5, modeLabel: 'FWD · 270°' }
+            { x: 498, y: 556, flowDir: 1, phaseOffset: Math.PI * 1.5, modeLabel: 'FWD · 270°' },
+            { x: 548, y: 556, flowDir: -1, phaseOffset: Math.PI, modeLabel: 'REV · 180°' }
           ]
         },
         {
@@ -345,12 +345,13 @@
           positionIndex: 0,
           positions: [
             { x: 740, y: 556, flowDir: -1, phaseOffset: 0, modeLabel: 'REV · 0°' },
-            { x: 790, y: 556, flowDir: 1, phaseOffset: Math.PI, modeLabel: 'FWD · 180°' },
-            { x: 840, y: 556, flowDir: 1, phaseOffset: Math.PI * 0.5, modeLabel: 'FWD · 90°' },
+            { x: 790, y: 556, flowDir: 1, phaseOffset: Math.PI * 0.5, modeLabel: 'FWD · 90°' },
+            { x: 840, y: 556, flowDir: 1, phaseOffset: Math.PI, modeLabel: 'FWD · 180°' },
             { x: 890, y: 556, flowDir: -1, phaseOffset: Math.PI * 1.5, modeLabel: 'REV · 270°' }
           ]
         }
       ],
+      // Three connected puzzle rings: shifting WS-01 or WS-02 rotates connected rings via gear ratios.
       puzzleRings: [
         {
           id: 'ring-g3-w',
@@ -362,12 +363,28 @@
           direction: 1,
           stepCount: 4,
           phaseIndex: 0,
-          syncTargetIndex: 2,
+          syncTargetIndex: 3,
           linkedSplitterId: 'wave-splitter-g3-w',
           channelId: 'slag-channel-g3-w',
           coupledTo: [
+            { ringId: 'ring-g3-c', stepDelta: 1 },
             { ringId: 'ring-g3-e', splitterId: 'wave-splitter-g3-e', stepDelta: 1 }
           ]
+        },
+        {
+          id: 'ring-g3-c',
+          label: 'RNG-C',
+          x: 640,
+          y: 382,
+          radius: 28,
+          teeth: 10,
+          direction: 1,
+          stepCount: 4,
+          phaseIndex: 0,
+          syncTargetIndex: 2,
+          linkedSplitterId: null,
+          channelId: null,
+          coupledTo: []
         },
         {
           id: 'ring-g3-e',
@@ -379,10 +396,11 @@
           direction: -1,
           stepCount: 4,
           phaseIndex: 0,
-          syncTargetIndex: 1,
+          syncTargetIndex: 2,
           linkedSplitterId: 'wave-splitter-g3-e',
           channelId: 'slag-channel-g3-e',
           coupledTo: [
+            { ringId: 'ring-g3-c', stepDelta: 1 },
             { ringId: 'ring-g3-w', splitterId: 'wave-splitter-g3-w', stepDelta: 2 }
           ]
         }
@@ -406,7 +424,7 @@
           teeth: 8,
           direction: 1,
           ratio: 1.75,
-          driverRingId: 'ring-g3-w'
+          driverRingId: 'ring-g3-c'
         },
         {
           id: 'gear-g3-3',
@@ -416,13 +434,14 @@
           teeth: 6,
           direction: -1,
           ratio: 2.35,
-          driverRingId: 'ring-g3-w'
+          driverRingId: 'ring-g3-e'
         }
       ],
       puzzleConfig: {
         mode: 'interference',
         targetPhaseShift: Math.PI,
         requiredDetectors: 2,
+        requireAllRingsSynced: true,
         coolingSpeed: 0.72,
         penaltySec: 3,
         syncWindowSec: 8

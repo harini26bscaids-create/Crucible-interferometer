@@ -42,6 +42,13 @@
     let syncWindowActive = false;
     let syncWindowRemaining = 0;
     let allStabilizedEmitted = false;
+    let requireAllRingsSynced = false;
+    let sharedSync = {
+      totalRings: 0,
+      syncedRings: 0,
+      allRingsSynced: true,
+      ringAdjustments: []
+    };
     let failed = false;
     let failReason = '';
     let levelCompleted = false;
@@ -228,6 +235,8 @@
       splitters = (level.waveSplitters || []).map((sp) => normalizeSplitter(sp));
       rings = (level.puzzleRings || []).map((r) => normalizeRing(r));
       gears = (level.coupledGears || []).map((g) => normalizeGear(g));
+      requireAllRingsSynced = Boolean(cfg.requireAllRingsSynced) || rings.length >= 3;
+      refreshSharedSync();
 
       nearbyNode = null;
       nearbySplitter = null;
@@ -277,6 +286,34 @@
       return null;
     }
 
+    function refreshSharedSync() {
+      let syncedCount = 0;
+      const adjustments = [];
+      for (let i = 0; i < rings.length; i += 1) {
+        const r = rings[i];
+        const isSynced = !r.isRotating && r.phaseIndex === r.syncTargetIndex;
+        r.synced = isSynced;
+        if (isSynced) syncedCount += 1;
+        const stepsNeeded = ((r.syncTargetIndex - r.phaseIndex) % r.stepCount + r.stepCount) % r.stepCount;
+        adjustments.push({
+          id: r.id,
+          label: r.label,
+          phaseIndex: r.phaseIndex,
+          syncTargetIndex: r.syncTargetIndex,
+          stepCount: r.stepCount,
+          stepsNeeded,
+          synced: isSynced
+        });
+      }
+
+      sharedSync = {
+        totalRings: rings.length,
+        syncedRings: syncedCount,
+        allRingsSynced: rings.length === 0 || syncedCount === rings.length,
+        ringAdjustments: adjustments
+      };
+    }
+
     function updateRingsAndGears(dt) {
       const ringMoveDuration = 0.36;
 
@@ -303,6 +340,8 @@
           r.synced = r.phaseIndex === r.syncTargetIndex;
         }
       }
+
+      refreshSharedSync();
 
       for (let i = 0; i < gears.length; i += 1) {
         const g = gears[i];
@@ -342,9 +381,11 @@
         );
         ch.interference = evalResult;
 
-        // Coupled mechanical ring must finish rotating and align to lock stabilization!
+        // Coupled mechanical ring(s) must finish rotating and align to lock stabilization!
         const linkedRing = rings.find((r) => r.channelId === ch.id);
-        const ringReady = linkedRing ? linkedRing.synced : true;
+        const ringReady = requireAllRingsSynced
+          ? sharedSync.allRingsSynced
+          : (linkedRing ? linkedRing.synced : true);
         ch.stabilized = Boolean(evalResult.stabilized && ringReady);
 
         if (!ch.manualOverride) {
@@ -888,7 +929,11 @@
           positions: sp.positions.map((p) => ({ ...p }))
         })),
         rings: rings.map((r) => ({ ...r })),
-        gears: gears.map((g) => ({ ...g }))
+        gears: gears.map((g) => ({ ...g })),
+        sharedSync: {
+          ...sharedSync,
+          ringAdjustments: sharedSync.ringAdjustments.map((a) => ({ ...a }))
+        }
       };
     }
 

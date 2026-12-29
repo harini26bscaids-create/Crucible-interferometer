@@ -324,6 +324,14 @@
         } else if (pState.nearbyNode) {
           els.hudInstructionsPanel.classList.add('is-highlight');
           els.hudInstructions.textContent = `Press [E] to inspect ${pState.nearbyNode.label} (${pState.nearbyNode.type})`;
+        } else if (pState.sharedSync && pState.sharedSync.totalRings >= 3 && !pState.sharedSync.allRingsSynced) {
+          els.hudInstructionsPanel.classList.add('is-highlight');
+          const pending = pState.sharedSync.ringAdjustments
+            .filter((a) => !a.synced)
+            .map((a) => `${a.label} (+${a.stepsNeeded})`)
+            .join(', ');
+          els.hudInstructions.textContent =
+            `RINGS ${pState.sharedSync.syncedRings}/${pState.sharedSync.totalRings} SYNCED · Adjust: ${pending}`;
         } else if (data.isGuided) {
           els.hudInstructionsPanel.classList.remove('is-highlight');
           els.hudInstructions.textContent =

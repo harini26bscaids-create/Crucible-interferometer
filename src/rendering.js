@@ -1075,6 +1075,29 @@
     function drawPuzzleRings(puzzleState, timeSec) {
       const rings = puzzleState.rings || [];
       const splitters = puzzleState.splitters || [];
+      const sharedSync = puzzleState.sharedSync || {};
+      const adjList = sharedSync.ringAdjustments || [];
+
+      // Draw mechanical coupling struts between connected rings (supports 3+ ring networks).
+      for (let i = 0; i < rings.length; i += 1) {
+        const r = rings[i];
+        const links = r.coupledTo || [];
+        const rx = Math.floor(r.x / PIXEL_SCALE);
+        const ry = Math.floor(r.y / PIXEL_SCALE);
+        for (let c = 0; c < links.length; c += 1) {
+          const target = rings.find((other) => other.id === links[c].ringId);
+          if (!target) continue;
+          const tx = Math.floor(target.x / PIXEL_SCALE);
+          const ty = Math.floor(target.y / PIXEL_SCALE);
+          bctx.strokeStyle =
+            r.synced && target.synced ? 'rgba(86, 245, 236, 0.5)' : 'rgba(156, 110, 56, 0.45)';
+          bctx.lineWidth = 2;
+          bctx.beginPath();
+          bctx.moveTo(rx, ry);
+          bctx.lineTo(tx, ty);
+          bctx.stroke();
+        }
+      }
 
       for (let i = 0; i < rings.length; i += 1) {
         const r = rings[i];
@@ -1144,7 +1167,10 @@
         bctx.textAlign = 'center';
         bctx.textBaseline = 'bottom';
         bctx.fillStyle = r.synced ? '#7cfbf3' : '#ffd978';
-        const syncText = r.synced ? `${r.label} · SYNC` : `${r.label} · ${r.phaseIndex + 1}/${r.stepCount}`;
+        const adj = adjList.find((a) => a.id === r.id);
+        const syncText = r.synced
+          ? `${r.label} · SYNC`
+          : `${r.label} · +${adj ? adj.stepsNeeded : '?'} STEP`;
         bctx.fillText(syncText, rx, ry - rad - 5);
       }
     }

@@ -1,8 +1,8 @@
 /**
  * PuzzlesModule
  * Manages interferometer optical nodes, reusable molten-slag channels,
- * movable mechanical wave-splitters, and live two-source wave interference
- * stabilization logic.
+ * movable mechanical wave-splitters, coupled multi-size gear trains,
+ * puzzle rings, and live two-source wave interference stabilization logic.
  */
 (function (namespace) {
   'use strict';
@@ -22,6 +22,8 @@
     let nodes = [];
     let channels = [];
     let splitters = [];
+    let rings = [];
+    let gears = [];
     let nearbyNode = null;
     let nearbySplitter = null;
     let stateLabel = 'STANDBY';
@@ -118,6 +120,58 @@
       return sp;
     }
 
+    function normalizeRing(raw) {
+      const stepCount = Math.max(2, raw.stepCount || 3);
+      const phaseIndex = ((raw.phaseIndex || 0) % stepCount + stepCount) % stepCount;
+      const direction = raw.direction === -1 ? -1 : 1;
+      const stepAngle = (Math.PI * 2) / stepCount;
+      const angle = phaseIndex * stepAngle * direction;
+
+      return {
+        id: raw.id,
+        label: raw.label,
+        x: raw.x,
+        y: raw.y,
+        radius: raw.radius || 32,
+        teeth: raw.teeth || 12,
+        direction,
+        stepCount,
+        stepAngle,
+        phaseIndex,
+        syncTargetIndex: typeof raw.syncTargetIndex === 'number' ? raw.syncTargetIndex : 0,
+        linkedSplitterId: raw.linkedSplitterId || null,
+        channelId: raw.channelId || null,
+        coupledTo: (raw.coupledTo || []).map((c) => ({ ...c })),
+        angle,
+        startAngle: angle,
+        targetAngle: angle,
+        rotateProgress: 1,
+        isRotating: false,
+        synced: phaseIndex === (typeof raw.syncTargetIndex === 'number' ? raw.syncTargetIndex : 0),
+        pulse: 0
+      };
+    }
+
+    function normalizeGear(raw) {
+      const driver = rings.find((r) => r.id === raw.driverRingId);
+      const ratio = typeof raw.ratio === 'number' ? raw.ratio : 1;
+      const direction = raw.direction === -1 ? -1 : 1;
+      const baseAngle = driver ? driver.angle : 0;
+
+      return {
+        id: raw.id,
+        x: raw.x,
+        y: raw.y,
+        size: raw.size || 'medium',
+        teeth: raw.teeth || 8,
+        direction,
+        ratio,
+        driverRingId: raw.driverRingId,
+        angle: baseAngle * ratio * direction,
+        transferPulse: 0
+      };
+    }
+
     function loadLevel(level) {
       activeLevel = level;
       simTime = 0;
@@ -132,6 +186,8 @@
       channels = level.channels;
 
       splitters = (level.waveSplitters || []).map((sp) => normalizeSplitter(sp));
+      rings = (level.puzzleRings || []).map((r) => normalizeRing(r));
+      gears = (level.coupledGears || []).map((g) => normalizeGear(g));
 
       nearbyNode = null;
       nearbySplitter = null;
@@ -181,6 +237,46 @@
       return null;
     }
 
+    function updateRingsAndGears(dt) {
+      const ringMoveDuration = 0.36;
+
+      for (let i = 0; i < rings.length; i += 1) {
+        const r = rings[i];
+        if (r.pulse > 0) {
+          r.pulse = Math.max(0, r.pulse - dt * 2.2);
+        }
+
+        if (r.isRotating) {
+          r.rotateProgress = Math.min(1, r.rotateProgress + dt / ringMoveDuration);
+          const eased = easeInOutCubic(r.rotateProgress);
+          r.angle = r.startAngle + (r.targetAngle - r.startAngle) * eased;
+
+          if (r.rotateProgress >= 1) {
+            r.angle = r.targetAngle;
+            r.isRotating = false;
+            r.synced = r.phaseIndex === r.syncTargetIndex;
+            if (r.synced && bus) {
+              bus.emit('audio:sfx', { cue: 'ring_sync', ringId: r.id, label: r.label });
+            }
+          }
+        } else {
+          r.synced = r.phaseIndex === r.syncTargetIndex;
+        }
+      }
+
+      for (let i = 0; i < gears.length; i += 1) {
+        const g = gears[i];
+        if (g.transferPulse > 0) {
+          g.transferPulse = Math.max(0, g.transferPulse - dt * 2.4);
+        }
+        const driver = rings.find((r) => r.id === g.driverRingId);
+        if (driver) {
+          // Gear rotation transfers proportionally by tooth-ratio and alternating direction.
+          g.angle = driver.angle * g.ratio * g.direction;
+        }
+      }
+    }
+
     function updateChannels(dt) {
       const crustRate = 0.85;
       const propSpeed = 2.6;
@@ -190,7 +286,6 @@
         const ch = channels[i];
         const wasStabilized = Boolean(ch.stabilized);
 
-        // Advance wave propagation fronts across the channel.
         if (ch.sourceA.propagation < 1) {
           ch.sourceA.propagation = Math.min(1, ch.sourceA.propagation + propSpeed * dt);
         }
@@ -204,7 +299,11 @@
           simTime
         );
         ch.interference = evalResult;
-        ch.stabilized = evalResult.stabilized;
+
+        // Coupled mechanical ring must finish rotating and align to lock stabilization!
+        const linkedRing = rings.find((r) => r.channelId === ch.id);
+        const ringReady = linkedRing ? linkedRing.synced : true;
+        ch.stabilized = Boolean(evalResult.stabilized && ringReady);
 
         if (!ch.manualOverride) {
           ch.targetState = ch.stabilized ? 'crusted' : 'molten';
@@ -343,6 +442,7 @@
       }
 
       updateSplitters(dt);
+      updateRingsAndGears(dt);
       updateChannels(dt);
 
       if (showTimer && player) {
@@ -397,9 +497,22 @@
       }
     }
 
-    function shiftSplitter(sp) {
+    function rotateRingBySteps(ring, stepDelta) {
+      if (!ring || !stepDelta) return;
+      ring.phaseIndex = ((ring.phaseIndex + stepDelta) % ring.stepCount + ring.stepCount) % ring.stepCount;
+      ring.startAngle = ring.angle;
+      ring.targetAngle = ring.targetAngle + stepDelta * ring.stepAngle * ring.direction;
+      ring.rotateProgress = 0;
+      ring.isRotating = true;
+      ring.synced = false;
+      ring.pulse = 1;
+    }
+
+    function shiftSplitter(sp, stepDelta, isCoupled) {
       if (!sp.positions || sp.positions.length === 0) return null;
-      sp.positionIndex = (sp.positionIndex + 1) % sp.positions.length;
+      const delta = typeof stepDelta === 'number' ? stepDelta : 1;
+      const count = sp.positions.length;
+      sp.positionIndex = ((sp.positionIndex + delta) % count + count) % count;
       const nextPos = sp.positions[sp.positionIndex];
 
       sp.startX = sp.x;
@@ -413,32 +526,70 @@
       lastInteractionTime = performance.now();
       stateLabel = 'ALIGNING';
 
-      const message = `${sp.label} shifted to Stop ${sp.positionIndex + 1}/${sp.positions.length} (${sp.modeLabel}).`;
-      if (bus) {
-        bus.emit('audio:sfx', {
-          cue: 'splitter_shift',
-          id: sp.id,
-          label: sp.label,
-          positionIndex: sp.positionIndex,
-          flowDir: sp.flowDir,
-          phaseOffset: sp.phaseOffset
-        });
-        bus.emit('splitter:moved', {
-          id: sp.id,
-          label: sp.label,
-          positionIndex: sp.positionIndex,
-          totalPositions: sp.positions.length,
-          modeLabel: sp.modeLabel,
-          channelId: sp.channelId,
-          flowDir: sp.flowDir,
-          phaseOffset: sp.phaseOffset
-        });
-        bus.emit('puzzle:nodePinged', {
-          nodeId: sp.id,
-          label: sp.label,
-          type: 'wave-splitter',
-          message
-        });
+      // Rotate linked puzzle ring and transfer torque through coupled gear train!
+      const linkedRing = rings.find((r) => r.linkedSplitterId === sp.id);
+      if (linkedRing) {
+        rotateRingBySteps(linkedRing, delta);
+
+        if (!isCoupled && linkedRing.coupledTo && linkedRing.coupledTo.length > 0) {
+          for (let g = 0; g < gears.length; g += 1) {
+            if (gears[g].driverRingId === linkedRing.id) {
+              gears[g].transferPulse = 1;
+            }
+          }
+
+          for (let c = 0; c < linkedRing.coupledTo.length; c += 1) {
+            const link = linkedRing.coupledTo[c];
+            const targetSplitter = splitters.find((s) => s.id === link.splitterId);
+            if (targetSplitter) {
+              shiftSplitter(targetSplitter, link.stepDelta, true);
+            } else {
+              const targetRing = rings.find((r) => r.id === link.ringId);
+              if (targetRing) rotateRingBySteps(targetRing, link.stepDelta);
+            }
+            if (bus) {
+              bus.emit('ring:coupledTransfer', {
+                fromRingId: linkedRing.id,
+                toRingId: link.ringId,
+                toSplitterId: link.splitterId,
+                stepDelta: link.stepDelta
+              });
+            }
+          }
+        }
+      }
+
+      if (!isCoupled) {
+        const hasCoupled = linkedRing && linkedRing.coupledTo && linkedRing.coupledTo.length > 0;
+        const message = hasCoupled
+          ? `${sp.label} shifted to ${sp.modeLabel} — gear train rotated neighboring ring.`
+          : `${sp.label} shifted to Stop ${sp.positionIndex + 1}/${sp.positions.length} (${sp.modeLabel}).`;
+        if (bus) {
+          bus.emit('audio:sfx', {
+            cue: 'splitter_shift',
+            id: sp.id,
+            label: sp.label,
+            positionIndex: sp.positionIndex,
+            flowDir: sp.flowDir,
+            phaseOffset: sp.phaseOffset
+          });
+          bus.emit('splitter:moved', {
+            id: sp.id,
+            label: sp.label,
+            positionIndex: sp.positionIndex,
+            totalPositions: sp.positions.length,
+            modeLabel: sp.modeLabel,
+            channelId: sp.channelId,
+            flowDir: sp.flowDir,
+            phaseOffset: sp.phaseOffset
+          });
+          bus.emit('puzzle:nodePinged', {
+            nodeId: sp.id,
+            label: sp.label,
+            type: 'wave-splitter',
+            message
+          });
+        }
       }
 
       return { interacted: true, splitter: { ...sp }, node: null, channel: null };
@@ -451,7 +602,7 @@
       }
 
       if (hit.kind === 'splitter') {
-        return shiftSplitter(hit.target);
+        return shiftSplitter(hit.target, 1, false);
       }
 
       const node = hit.target;
@@ -518,7 +669,9 @@
         splitters: splitters.map((sp) => ({
           ...sp,
           positions: sp.positions.map((p) => ({ ...p }))
-        }))
+        })),
+        rings: rings.map((r) => ({ ...r })),
+        gears: gears.map((g) => ({ ...g }))
       };
     }
 

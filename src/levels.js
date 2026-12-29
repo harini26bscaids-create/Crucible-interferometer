@@ -85,6 +85,74 @@
           ]
         }
       ],
+      // Mechanical puzzle rings coupled via a multi-size meshing gear train.
+      puzzleRings: [
+        {
+          id: 'ring-west',
+          label: 'RNG-W',
+          x: 476,
+          y: 476,
+          radius: 34,
+          teeth: 12,
+          direction: 1,
+          stepCount: 3,
+          phaseIndex: 0,
+          syncTargetIndex: 1,
+          linkedSplitterId: 'wave-splitter-west',
+          channelId: 'slag-channel-west',
+          coupledTo: [
+            { ringId: 'ring-east', splitterId: 'wave-splitter-east', stepDelta: 1 }
+          ]
+        },
+        {
+          id: 'ring-east',
+          label: 'RNG-E',
+          x: 814,
+          y: 476,
+          radius: 30,
+          teeth: 10,
+          direction: -1,
+          stepCount: 3,
+          phaseIndex: 0,
+          syncTargetIndex: 2,
+          linkedSplitterId: 'wave-splitter-east',
+          channelId: 'slag-channel-east',
+          coupledTo: []
+        }
+      ],
+      // Intermediate meshing gears transferring rotation between neighboring puzzle rings.
+      coupledGears: [
+        {
+          id: 'gear-train-1',
+          x: 562,
+          y: 476,
+          size: 'large',
+          teeth: 10,
+          direction: -1,
+          ratio: 1.2,
+          driverRingId: 'ring-west'
+        },
+        {
+          id: 'gear-train-2',
+          x: 646,
+          y: 476,
+          size: 'medium',
+          teeth: 8,
+          direction: 1,
+          ratio: 1.5,
+          driverRingId: 'ring-west'
+        },
+        {
+          id: 'gear-train-3',
+          x: 726,
+          y: 476,
+          size: 'small',
+          teeth: 6,
+          direction: -1,
+          ratio: 2.0,
+          driverRingId: 'ring-west'
+        }
+      ],
       // Metadata for future puzzle rules (not enforced yet).
       puzzleConfig: {
         mode: 'interference',

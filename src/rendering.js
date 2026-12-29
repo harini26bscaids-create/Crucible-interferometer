@@ -989,7 +989,135 @@
         }
       }
 
+      drawCoupledGearTrain(puzzleState, timeSec);
+      drawPuzzleRings(puzzleState, timeSec);
       drawWaveSplitters(puzzleState, timeSec);
+    }
+
+    function drawCoupledGearTrain(puzzleState, timeSec) {
+      const gears = puzzleState.gears || [];
+      const rings = puzzleState.rings || [];
+      if (gears.length === 0) return;
+
+      // Cast-iron torque transmission bar behind the meshing gear train.
+      if (rings.length >= 2) {
+        const x1 = Math.floor(rings[0].x / PIXEL_SCALE);
+        const y1 = Math.floor(rings[0].y / PIXEL_SCALE);
+        const x2 = Math.floor(rings[rings.length - 1].x / PIXEL_SCALE);
+        const minX = Math.min(x1, x2);
+        const spanW = Math.abs(x2 - x1);
+        px(bctx, minX, y1 - 3, spanW, 6, '#131720');
+        px(bctx, minX, y1 - 2, spanW, 4, '#242b38');
+        px(bctx, minX, y1 - 1, spanW, 2, '#5c4124');
+      }
+
+      for (let i = 0; i < gears.length; i += 1) {
+        const g = gears[i];
+        const gx = Math.floor(g.x / PIXEL_SCALE);
+        const gy = Math.floor(g.y / PIXEL_SCALE);
+        const sprite =
+          g.size === 'large'
+            ? atlas.gearLargeBrass
+            : g.size === 'small'
+            ? atlas.gearSmallCopper
+            : atlas.gearMedIron;
+
+        if (g.transferPulse > 0) {
+          const glowR = (g.size === 'large' ? 18 : g.size === 'small' ? 12 : 15) + (1 - g.transferPulse) * 8;
+          bctx.strokeStyle = `rgba(255, 212, 118, ${(g.transferPulse * 0.7).toFixed(3)})`;
+          bctx.lineWidth = 1;
+          bctx.beginPath();
+          bctx.arc(gx, gy, Math.floor(glowR), 0, Math.PI * 2);
+          bctx.stroke();
+        }
+
+        // Axle mount plate.
+        drawPixelCircle(bctx, gx, gy, 5, '#0f1218');
+        drawGear(sprite, gx, gy, g.angle || 0);
+        px(bctx, gx - 1, gy - 1, 2, 2, g.transferPulse > 0.2 ? '#ffe894' : '#7d5628');
+
+        // Subtle rotation direction indicator pip on top of axle.
+        const arrowCol = g.direction > 0 ? '#ffd478' : '#56f5ec';
+        const offset = Math.floor(Math.sin(timeSec * 4 + i) * 1);
+        px(bctx, gx + g.direction * (2 + offset), gy - 1, 1, 1, arrowCol);
+      }
+    }
+
+    function drawPuzzleRings(puzzleState, timeSec) {
+      const rings = puzzleState.rings || [];
+      const splitters = puzzleState.splitters || [];
+
+      for (let i = 0; i < rings.length; i += 1) {
+        const r = rings[i];
+        const rx = Math.floor(r.x / PIXEL_SCALE);
+        const ry = Math.floor(r.y / PIXEL_SCALE);
+        const rad = Math.floor(r.radius / PIXEL_SCALE);
+
+        // Mechanical linkage rod down to its paired wave-splitter.
+        const sp = splitters.find((s) => s.id === r.linkedSplitterId);
+        if (sp) {
+          const sx = Math.floor(sp.x / PIXEL_SCALE);
+          const sy = Math.floor(sp.y / PIXEL_SCALE) - 6;
+          bctx.strokeStyle = r.synced ? 'rgba(86, 245, 236, 0.75)' : 'rgba(200, 130, 56, 0.65)';
+          bctx.lineWidth = 1.5;
+          bctx.beginPath();
+          bctx.moveTo(rx, ry + rad - 2);
+          bctx.lineTo(sx, sy);
+          bctx.stroke();
+        }
+
+        if (r.pulse > 0) {
+          const pr = rad + 3 + (1 - r.pulse) * 10;
+          bctx.strokeStyle = `rgba(255, 212, 120, ${(r.pulse * 0.75).toFixed(3)})`;
+          bctx.lineWidth = 1;
+          bctx.beginPath();
+          bctx.arc(rx, ry, Math.floor(pr), 0, Math.PI * 2);
+          bctx.stroke();
+        }
+
+        // Recessed iron housing cradle.
+        drawPixelCircle(bctx, rx, ry, rad + 3, '#0e1118');
+        drawPixelCircle(bctx, rx, ry, rad + 1, r.synced ? '#1f4e52' : '#262d3b');
+        drawPixelCircle(bctx, rx, ry, rad - 3, '#141820');
+
+        // Rotating toothed brass/iron puzzle ring & active phase marker.
+        bctx.save();
+        bctx.translate(rx, ry);
+        bctx.rotate(r.angle || 0);
+
+        for (let t = 0; t < r.teeth; t += 1) {
+          const a = (t / r.teeth) * Math.PI * 2;
+          const tx = Math.round(Math.cos(a) * rad);
+          const ty = Math.round(Math.sin(a) * rad);
+          px(bctx, tx - 1, ty - 1, 3, 3, r.synced ? '#56f5ec' : '#9c6e38');
+        }
+
+        // Inner spoke crosshairs.
+        px(bctx, -rad + 4, -1, (rad - 4) * 2, 2, '#3c4558');
+        px(bctx, -1, -rad + 4, 2, (rad - 4) * 2, '#3c4558');
+
+        // Active phase pointer notch (must align with target sensor).
+        px(bctx, rad - 5, -2, 6, 4, r.synced ? '#8bfaf3' : '#ffbe3b');
+        bctx.restore();
+
+        // Fixed target synchronization sensor at the ring's target angle.
+        const targetAngle = r.syncTargetIndex * r.stepAngle * r.direction;
+        const sx = rx + Math.round(Math.cos(targetAngle) * (rad + 4));
+        const sy = ry + Math.round(Math.sin(targetAngle) * (rad + 4));
+        px(bctx, sx - 2, sy - 2, 4, 4, '#0c1016');
+        px(bctx, sx - 1, sy - 1, 2, 2, r.synced ? '#56f5ec' : '#ff6b4a');
+
+        // Center hub & sync status indicator.
+        drawPixelCircle(bctx, rx, ry, 5, '#0f1218');
+        drawPixelCircle(bctx, rx, ry, 3, r.synced ? '#56f5ec' : (r.isRotating ? '#ffd478' : '#d96a26'));
+
+        bctx.font = 'bold 5px "Cascadia Code", Consolas, monospace';
+        bctx.textAlign = 'center';
+        bctx.textBaseline = 'bottom';
+        bctx.fillStyle = r.synced ? '#7cfbf3' : '#ffd978';
+        const syncText = r.synced ? `${r.label} · SYNC` : `${r.label} · ${r.phaseIndex + 1}/${r.stepCount}`;
+        bctx.fillText(syncText, rx, ry - rad - 5);
+      }
     }
 
     function drawWaveSplitters(puzzleState, timeSec) {

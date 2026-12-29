@@ -55,10 +55,13 @@
       }
     });
 
+    let resizeObserver = null;
+
     function loadActiveLevel() {
       activeLevel = levels.getCurrentLevel();
       puzzles.loadLevel(activeLevel);
       player.spawn(activeLevel.spawn);
+      renderer.prepareLevel(activeLevel);
     }
 
     function setState(nextState) {
@@ -106,6 +109,10 @@
       });
 
       window.addEventListener('resize', renderer.resize);
+      if (typeof ResizeObserver === 'function' && canvas.parentElement) {
+        resizeObserver = new ResizeObserver(() => renderer.resize());
+        resizeObserver.observe(canvas.parentElement);
+      }
     }
 
     function handleActions() {
@@ -148,46 +155,39 @@
       }
     }
 
-    function tick(timestamp) {
-      if (!running) return;
-
-      if (lastTimestamp === 0) {
-        lastTimestamp = timestamp;
-      }
-
-      const rawDt = (timestamp - lastTimestamp) / 1000;
-      const dt = Math.min(Math.max(rawDt, 0), Config.MAX_DT);
-      lastTimestamp = timestamp;
-      elapsedSec += dt;
-
-      updateFps(dt);
-
+    function update(dt, timestamp) {
       if (state === GameState.LOADING) {
         const progress = (timestamp - loadStartMs) / Config.LOADING_MIN_MS;
         ui.updateLoadingProgress(progress);
         if (progress >= 1) {
           setState(GameState.MENU);
         }
-      } else {
-        handleActions();
-
-        if (state === GameState.PLAYING) {
-          player.update(dt, input, activeLevel);
-          puzzles.update(dt, player.getState());
-        } else {
-          // Keep node pulses decaying smoothly in menu/paused background.
-          puzzles.update(dt * 0.5, null);
-        }
+        renderer.update(dt);
+        return;
       }
 
-      // Always render the canvas so menu & pause sit smoothly over the live foundry stage.
+      handleActions();
+
+      if (state === GameState.PLAYING) {
+        player.update(dt, input, activeLevel);
+        puzzles.update(dt, player.getState());
+        renderer.update(dt);
+      } else if (state === GameState.MENU) {
+        puzzles.update(dt * 0.5, null);
+        renderer.update(dt);
+      }
+      // In PAUSED state, simulation and particle updates stay frozen.
+    }
+
+    function render() {
       renderer.render(
         {
           level: activeLevel,
           player: player.getState(),
-          puzzleState: puzzles.getState()
+          puzzleState: puzzles.getState(),
+          pointer: input.getPointer(),
+          state
         },
-        state === GameState.PAUSED ? 0 : dt,
         elapsedSec
       );
 
@@ -200,6 +200,26 @@
           fps: currentFps
         });
       }
+    }
+
+    function tick(timestamp) {
+      if (!running) return;
+
+      if (lastTimestamp === 0) {
+        lastTimestamp = timestamp;
+      }
+
+      const rawDt = (timestamp - lastTimestamp) / 1000;
+      const dt = Math.min(Math.max(rawDt, 0), Config.MAX_DT);
+      lastTimestamp = timestamp;
+
+      if (state !== GameState.PAUSED) {
+        elapsedSec += dt;
+      }
+
+      updateFps(dt);
+      update(dt, timestamp);
+      render();
 
       input.endFrame();
       rafId = window.requestAnimationFrame(tick);
@@ -228,6 +248,10 @@
       }
       input.destroy();
       window.removeEventListener('resize', renderer.resize);
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+        resizeObserver = null;
+      }
     }
 
     return {

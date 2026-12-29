@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G0514: Crucible Interferometer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23121418'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23e8872b' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='none' stroke='%233fd0c9' stroke-width='1.5'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%23ffd27d'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Main 2D Canvas Stage -->
+    <canvas id="game-canvas" aria-label="G0514 Crucible Interferometer game canvas"></canvas>
+
+    <!-- Foundry Loading Screen Overlay -->
+    <div id="loading-screen" class="overlay loading-screen is-visible" role="status" aria-live="polite">
+      <div class="foundry-backdrop" aria-hidden="true">
+        <div class="foundry-glow"></div>
+        <div class="foundry-grid"></div>
+        <div class="ember-field" id="loading-embers"></div>
+      </div>
+
+      <div class="loading-panel">
+        <div class="reticle-wrap" aria-hidden="true">
+          <svg class="reticle-svg" viewBox="0 0 180 180">
+            <defs>
+              <radialGradient id="crucible-core-grad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#ffe2a8" stop-opacity="0.95" />
+                <stop offset="45%" stop-color="#e87a24" stop-opacity="0.55" />
+                <stop offset="100%" stop-color="#e87a24" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+            <circle class="reticle-ring outer" cx="90" cy="90" r="78" />
+            <circle class="reticle-ring mid" cx="90" cy="90" r="56" />
+            <circle class="reticle-ring inner" cx="90" cy="90" r="34" />
+            <line class="reticle-axis" x1="90" y1="6" x2="90" y2="174" />
+            <line class="reticle-axis" x1="6" y1="90" x2="174" y2="90" />
+            <circle cx="90" cy="90" r="26" fill="url(#crucible-core-grad)" />
+            <circle class="reticle-core" cx="90" cy="90" r="7" />
+          </svg>
+        </div>
+
+        <div class="foundry-badge">
+          <span class="badge-dot"></span>
+          <span>FOUNDRY BAY G0514</span>
+        </div>
+        <h1 class="loading-title">CRUCIBLE INTERFEROMETER</h1>
+        <p class="loading-subtitle">OPTICAL-THERMAL CALIBRATION FRAMEWORK</p>
+
+        <div class="progress-shell" aria-hidden="true">
+          <div id="loading-progress-bar" class="progress-bar"></div>
+          <div class="progress-sheen"></div>
+        </div>
+
+        <div class="loading-meta">
+          <span id="loading-stage" class="loading-stage">Initializing foundry subsystems...</span>
+          <span id="loading-percent" class="loading-percent">0%</span>
+        </div>
+
+        <div id="loading-modules" class="module-strip" aria-hidden="true">
+          <span data-mod="engine">ENG</span>
+          <span data-mod="input">INP</span>
+          <span data-mod="collision">COL</span>
+          <span data-mod="levels">LVL</span>
+          <span data-mod="puzzles">PZL</span>
+          <span data-mod="player">PLR</span>
+          <span data-mod="rendering">RND</span>
+          <span data-mod="ui">UI</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Title / Ready Menu Overlay -->
+    <div id="menu-screen" class="overlay menu-screen" hidden>
+      <div class="menu-card">
+        <div class="foundry-badge">
+          <span class="badge-dot is-ready"></span>
+          <span>G0514 // FOUNDATION BUILD</span>
+        </div>
+        <h2 class="menu-title">CRUCIBLE<br /><span>INTERFEROMETER</span></h2>
+        <p class="menu-desc">
+          Modular 2D HTML5 canvas scaffold ready for incremental optical puzzle development.
+        </p>
+        <div class="menu-actions">
+          <button id="btn-start" class="btn btn-primary" type="button">Enter Calibration Bay</button>
+        </div>
+        <div class="controls-legend">
+          <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
+          <span><kbd>E</kbd> Interact</span>
+          <span><kbd>R</kbd> Reset</span>
+          <span><kbd>P</kbd> / <kbd>Esc</kbd> Pause</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Minimal In-Game HUD -->
+    <header id="hud" class="hud" hidden>
+      <div class="hud-cluster">
+        <div class="hud-chip">
+          <span class="hud-label">BAY</span>
+          <span id="hud-level" class="hud-value">01 · Calibration</span>
+        </div>
+        <div class="hud-chip">
+          <span class="hud-label">PUZZLE</span>
+          <span id="hud-puzzle-state" class="hud-value accent-teal">STANDBY</span>
+        </div>
+      </div>
+
+      <div class="hud-cluster">
+        <div class="hud-chip hud-mono">
+          <span class="hud-label">POS</span>
+          <span id="hud-pos" class="hud-value">0, 0</span>
+        </div>
+        <div class="hud-chip hud-mono">
+          <span class="hud-label">PTR</span>
+          <span id="hud-pointer" class="hud-value">—, —</span>
+        </div>
+        <div class="hud-chip hud-mono">
+          <span class="hud-label">FPS</span>
+          <span id="hud-fps" class="hud-value accent-amber">60</span>
+        </div>
+        <button id="btn-pause" class="btn-icon" type="button" title="Pause (P / Esc)" aria-label="Pause game">
+          &#10074;&#10074;
+        </button>
+      </div>
+    </header>
+
+    <!-- Pause Overlay -->
+    <div id="pause-screen" class="overlay pause-screen" hidden>
+      <div class="pause-card">
+        <div class="foundry-badge">
+          <span class="badge-dot is-paused"></span>
+          <span>SIMULATION PAUSED</span>
+        </div>
+        <h2 class="pause-title">BAY HOLD</h2>
+        <div class="pause-actions">
+          <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
+          <button id="btn-reset" class="btn btn-secondary" type="button">Reset Probe</button>
+          <button id="btn-menu" class="btn btn-ghost" type="button">Return to Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Non-blocking Toast Feedback -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <!-- Graceful Fatal Error Fallback -->
+    <div id="error-banner" class="error-banner" hidden role="alert">
+      <strong>Initialization Error:</strong>
+      <span id="error-message"></span>
+    </div>
+  </div>
+
+  <!-- Modular Vanilla JS Architecture (ordered for zero-CORS local file:// and HTTP execution) -->
+  <script defer src="src/namespace.js"></script>
+  <script defer src="src/input.js"></script>
+  <script defer src="src/collision.js"></script>
+  <script defer src="src/levels.js"></script>
+  <script defer src="src/puzzles.js"></script>
+  <script defer src="src/player.js"></script>
+  <script defer src="src/sprites.js"></script>
+  <script defer src="src/rendering.js"></script>
+  <script defer src="src/ui.js"></script>
+  <script defer src="src/engine.js"></script>
+  <script defer src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,242 @@
+/**
+ * EngineModule
+ * Central orchestrator hosting the requestAnimationFrame game loop,
+ * delta-time clamping, state machine transitions, and module wiring.
+ */
+(function (namespace) {
+  'use strict';
+
+  const GameState = namespace.GameState;
+  const Config = namespace.Config;
+
+  function createEngine(options) {
+    const canvas = options.canvas;
+    const bus = namespace.createEventBus();
+    const {
+      InputModule,
+      CollisionModule,
+      LevelsModule,
+      PuzzlesModule,
+      PlayerModule,
+      SpritesModule,
+      RenderingModule,
+      UIModule
+    } = namespace.modules;
+
+    let state = GameState.LOADING;
+    let rafId = null;
+    let running = false;
+    let lastTimestamp = 0;
+    let elapsedSec = 0;
+    let loadStartMs = 0;
+    let fpsAccumulator = 0;
+    let fpsFrames = 0;
+    let currentFps = 60;
+    let activeLevel = null;
+
+    // Instantiate modular subsystems in clean dependency order.
+    const collision = CollisionModule.createCollisionModule();
+    const levels = LevelsModule.createLevelsModule();
+    const puzzles = PuzzlesModule.createPuzzlesModule({ bus });
+    const player = PlayerModule.createPlayerModule({ collision });
+    const sprites = SpritesModule.createSpritesModule();
+    const renderer = RenderingModule.createRenderingModule({ canvas, sprites });
+    const input = InputModule.createInputModule({
+      canvas,
+      screenToWorld: renderer.screenToWorld,
+      bus
+    });
+    const ui = UIModule.createUIModule({
+      callbacks: {
+        onStart: startPlay,
+        onTogglePause: togglePause,
+        onReset: resetBay,
+        onReturnMenu: returnToMenu
+      }
+    });
+
+    function loadActiveLevel() {
+      activeLevel = levels.getCurrentLevel();
+      puzzles.loadLevel(activeLevel);
+      player.spawn(activeLevel.spawn);
+    }
+
+    function setState(nextState) {
+      state = nextState;
+      ui.setState(nextState);
+      bus.emit('engine:stateChanged', { state: nextState });
+    }
+
+    function startPlay() {
+      if (state === GameState.LOADING) return;
+      setState(GameState.PLAYING);
+      ui.showToast('Calibration Bay 01 active — move probe with WASD / Arrows.', 'amber');
+    }
+
+    function togglePause() {
+      if (state === GameState.PLAYING) {
+        setState(GameState.PAUSED);
+      } else if (state === GameState.PAUSED) {
+        setState(GameState.PLAYING);
+      }
+    }
+
+    function returnToMenu() {
+      resetBay(true);
+      setState(GameState.MENU);
+    }
+
+    function resetBay(silent) {
+      if (!activeLevel) return;
+      puzzles.reset();
+      player.spawn(activeLevel.spawn);
+      if (!silent) {
+        ui.showToast('Probe returned to spawn coordinates.');
+      }
+    }
+
+    function wireEvents() {
+      bus.on('puzzle:nodePinged', (payload) => {
+        ui.showToast(payload.message);
+      });
+
+      bus.on('input:click', (payload) => {
+        if (state !== GameState.PLAYING) return;
+        puzzles.interactAtPoint(payload.worldX, payload.worldY);
+      });
+
+      window.addEventListener('resize', renderer.resize);
+    }
+
+    function handleActions() {
+      if (state === GameState.MENU) {
+        if (input.consumeAction('confirm')) {
+          startPlay();
+        }
+        return;
+      }
+
+      if (state === GameState.PLAYING || state === GameState.PAUSED) {
+        if (input.consumeAction('pause')) {
+          togglePause();
+          return;
+        }
+      }
+
+      if (state !== GameState.PLAYING) return;
+
+      if (input.consumeAction('reset')) {
+        resetBay(false);
+      }
+
+      if (input.consumeAction('interact')) {
+        const p = player.getState();
+        const result = puzzles.interactNear(p.x, p.y);
+        if (!result.interacted) {
+          ui.showToast('Move near an optical node and press E to inspect.', 'amber');
+        }
+      }
+    }
+
+    function updateFps(dt) {
+      fpsAccumulator += dt;
+      fpsFrames += 1;
+      if (fpsAccumulator >= 0.4) {
+        currentFps = Math.round(fpsFrames / fpsAccumulator);
+        fpsAccumulator = 0;
+        fpsFrames = 0;
+      }
+    }
+
+    function tick(timestamp) {
+      if (!running) return;
+
+      if (lastTimestamp === 0) {
+        lastTimestamp = timestamp;
+      }
+
+      const rawDt = (timestamp - lastTimestamp) / 1000;
+      const dt = Math.min(Math.max(rawDt, 0), Config.MAX_DT);
+      lastTimestamp = timestamp;
+      elapsedSec += dt;
+
+      updateFps(dt);
+
+      if (state === GameState.LOADING) {
+        const progress = (timestamp - loadStartMs) / Config.LOADING_MIN_MS;
+        ui.updateLoadingProgress(progress);
+        if (progress >= 1) {
+          setState(GameState.MENU);
+        }
+      } else {
+        handleActions();
+
+        if (state === GameState.PLAYING) {
+          player.update(dt, input, activeLevel);
+          puzzles.update(dt, player.getState());
+        } else {
+          // Keep node pulses decaying smoothly in menu/paused background.
+          puzzles.update(dt * 0.5, null);
+        }
+      }
+
+      // Always render the canvas so menu & pause sit smoothly over the live foundry stage.
+      renderer.render(
+        {
+          level: activeLevel,
+          player: player.getState(),
+          puzzleState: puzzles.getState()
+        },
+        state === GameState.PAUSED ? 0 : dt,
+        elapsedSec
+      );
+
+      if (state === GameState.PLAYING || state === GameState.PAUSED) {
+        ui.updateHUD({
+          levelName: activeLevel.name,
+          puzzleLabel: puzzles.getState().label,
+          player: player.getState(),
+          pointer: input.getPointer(),
+          fps: currentFps
+        });
+      }
+
+      input.endFrame();
+      rafId = window.requestAnimationFrame(tick);
+    }
+
+    function start() {
+      if (running) return;
+      ui.init();
+      renderer.resize();
+      loadActiveLevel();
+      input.bind();
+      wireEvents();
+
+      setState(GameState.LOADING);
+      loadStartMs = performance.now();
+      running = true;
+      lastTimestamp = 0;
+      rafId = window.requestAnimationFrame(tick);
+    }
+
+    function stop() {
+      running = false;
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      input.destroy();
+      window.removeEventListener('resize', renderer.resize);
+    }
+
+    return {
+      start,
+      stop,
+      getState: () => state,
+      modules: { input, collision, levels, puzzles, player, renderer, ui }
+    };
+  }
+
+  namespace.modules.EngineModule = { createEngine };
+})(window.CrucibleGame);

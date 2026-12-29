@@ -37,6 +37,9 @@
           w: 96,
           h: 22,
           flowDir: 1,
+          phaseOffset: 0,
+          sourceA: { amplitude: 1, direction: 1, phase: 0, propagation: 1 },
+          sourceB: { amplitude: 1, direction: 1, phase: 0, propagation: 1 },
           state: 'molten',
           crustProgress: 0,
           controllerNodeId: 'emitter-alpha'
@@ -50,6 +53,8 @@
           h: 22,
           flowDir: -1,
           phaseOffset: 0,
+          sourceA: { amplitude: 1, direction: 1, phase: 0, propagation: 1 },
+          sourceB: { amplitude: 1, direction: -1, phase: 0, propagation: 1 },
           state: 'molten',
           crustProgress: 0,
           controllerNodeId: 'splitter-main'
@@ -82,9 +87,9 @@
       ],
       // Metadata for future puzzle rules (not enforced yet).
       puzzleConfig: {
-        mode: 'scaffold',
-        targetPhaseShift: 0,
-        requiredDetectors: 1
+        mode: 'interference',
+        targetPhaseShift: Math.PI,
+        requiredDetectors: 2
       }
     }
   ];

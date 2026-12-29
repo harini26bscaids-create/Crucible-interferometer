@@ -830,12 +830,54 @@
           px(bctx, x + w + 2, y, 2, h, warnPulse);
         }
 
-        // Compact channel ID tag below trough.
+        // Visualize two-source wave interference, cancellation points, and stabilization.
+        const sim = ch.interference;
+        if (sim && sim.samples && sim.samples.length > 1) {
+          const samples = sim.samples;
+          const midY = y + Math.floor(h * 0.5);
+
+          // Source A (amber) and Source B (cyan) active ripple traces above/inside channel.
+          if (crust < 0.92) {
+            for (let s = 0; s < samples.length; s += 1) {
+              const smp = samples[s];
+              const sx = x + Math.floor(smp.u * (w - 2));
+              const ay = midY + Math.round(smp.waveA * 2.5);
+              const by = midY + Math.round(smp.waveB * 2.5);
+              const ny = midY + Math.round(smp.netWave * 1.8);
+
+              px(bctx, sx, ay, 2, 1, 'rgba(255, 200, 90, 0.72)');
+              px(bctx, sx, by, 2, 1, 'rgba(86, 245, 236, 0.78)');
+              px(bctx, sx, ny, 2, 1, ch.stabilized ? '#b8fffb' : '#fff7c8');
+            }
+          }
+
+          // Cancellation points (destructive interference nodes).
+          const nodesList = sim.cancellationPoints || [];
+          for (let n = 0; n < nodesList.length; n += 1) {
+            const pt = nodesList[n];
+            const nx = x + Math.floor(pt.u * (w - 2));
+            const pulse = Math.sin(timeSec * 9 + n) > 0 ? '#ffffff' : '#56f5ec';
+            px(bctx, nx, midY - 2, 1, 5, 'rgba(58, 209, 200, 0.65)');
+            px(bctx, nx - 1, midY - 1, 3, 3, pulse);
+          }
+
+          // Stabilization progress meter & lock status below channel.
+          const barW = Math.min(28, Math.floor(w * 0.55));
+          const barX = x + Math.floor((w - barW) * 0.5);
+          const barY = y + h + 8;
+          const fillW = Math.round(barW * (sim.stabilizationScore || 0));
+          px(bctx, barX - 1, barY - 1, barW + 2, 4, '#0c0f14');
+          px(bctx, barX, barY, barW, 2, '#1d222c');
+          px(bctx, barX, barY, fillW, 2, ch.stabilized ? '#56f5ec' : '#f09436');
+        }
+
+        // Compact channel ID & stabilization tag below trough.
         bctx.font = 'bold 5px "Cascadia Code", Consolas, monospace';
         bctx.textAlign = 'center';
         bctx.textBaseline = 'top';
-        bctx.fillStyle = ch.hazardActive ? '#ffbe6b' : '#7cfbf3';
-        bctx.fillText(ch.label, x + w * 0.5, y + h + 2);
+        bctx.fillStyle = ch.stabilized ? '#8bfaf3' : (ch.hazardActive ? '#ffbe6b' : '#7cfbf3');
+        const statusTag = ch.stabilized ? `${ch.label} · STABLE` : ch.label;
+        bctx.fillText(statusTag, x + w * 0.5, y + h + 2);
       }
     }
 

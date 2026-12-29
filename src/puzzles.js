@@ -1,8 +1,8 @@
 /**
  * PuzzlesModule
  * Manages interferometer optical nodes, reusable molten-slag channels,
- * and movable mechanical wave-splitters with smooth position transitions,
- * ripple phase/direction coupling, and sound-ready bus events.
+ * movable mechanical wave-splitters, and live two-source wave interference
+ * stabilization logic.
  */
 (function (namespace) {
   'use strict';
@@ -15,6 +15,8 @@
 
   function createPuzzlesModule(options) {
     const bus = options.bus;
+    const interference =
+      options.interference || namespace.modules.InterferenceModule.createInterferenceModule();
 
     let activeLevel = null;
     let nodes = [];
@@ -24,6 +26,7 @@
     let nearbySplitter = null;
     let stateLabel = 'STANDBY';
     let lastInteractionTime = 0;
+    let simTime = 0;
     let targetsLocked = 0;
     let targetsTotal = 1;
     let coolingStatus = 'NOMINAL';
@@ -37,15 +40,36 @@
       const progress = typeof ch.crustProgress === 'number'
         ? ch.crustProgress
         : (state === 'crusted' ? 1 : 0);
+
       ch.state = state;
+      ch.manualOverride = false;
       ch.targetState = state === 'crusted' ? 'crusted' : 'molten';
       ch.crustProgress = progress;
       ch.phaseOffset = typeof ch.phaseOffset === 'number' ? ch.phaseOffset : 0;
+      ch.flowDir = ch.flowDir === -1 ? -1 : 1;
+
+      ch.sourceA = {
+        amplitude: 1,
+        direction: 1,
+        phase: 0,
+        propagation: 1,
+        ...(ch.sourceA || {})
+      };
+      ch.sourceB = {
+        amplitude: 1,
+        direction: ch.flowDir,
+        phase: ch.phaseOffset,
+        propagation: 1,
+        ...(ch.sourceB || {})
+      };
+
+      ch.interference = interference.evaluateChannelInterference(ch.sourceA, ch.sourceB, simTime);
+      ch.stabilized = Boolean(ch.interference.stabilized);
       ch.hazardActive = progress < 0.85;
       return ch;
     }
 
-    function applySplitterToChannel(sp) {
+    function applySplitterToChannel(sp, restartPropagation) {
       const pos = sp.positions[sp.positionIndex];
       if (!pos) return;
       sp.flowDir = pos.flowDir;
@@ -56,6 +80,13 @@
       if (ch) {
         ch.flowDir = pos.flowDir;
         ch.phaseOffset = pos.phaseOffset;
+        ch.manualOverride = false;
+        ch.sourceB.direction = pos.flowDir;
+        ch.sourceB.phase = pos.phaseOffset;
+        ch.sourceB.amplitude = typeof pos.amplitude === 'number' ? pos.amplitude : 1;
+        if (restartPropagation) {
+          ch.sourceB.propagation = 0.12;
+        }
       }
     }
 
@@ -83,12 +114,13 @@
         phaseOffset: startPos.phaseOffset,
         modeLabel: startPos.modeLabel || `POS-${idx + 1}`
       };
-      applySplitterToChannel(sp);
+      applySplitterToChannel(sp, false);
       return sp;
     }
 
     function loadLevel(level) {
       activeLevel = level;
+      simTime = 0;
       nodes = (level.puzzleNodes || []).map((node) => ({
         ...node,
         pulse: 0,
@@ -106,7 +138,7 @@
       stateLabel = 'STANDBY';
       const cfg = level.puzzleConfig || {};
       targetsLocked = 0;
-      targetsTotal = cfg.requiredDetectors || 1;
+      targetsTotal = channels.length > 0 ? channels.length : (cfg.requiredDetectors || 1);
       coolingStatus = cfg.coolingStatus || 'NOMINAL';
       coolingLevel = (cfg.coolingLevel || 'nominal').toLowerCase();
       hazardFlashTimer = 0;
@@ -150,14 +182,56 @@
     }
 
     function updateChannels(dt) {
-      const rate = 0.85;
+      const crustRate = 0.85;
+      const propSpeed = 2.6;
+      let stabilizedCount = 0;
+
       for (let i = 0; i < channels.length; i += 1) {
         const ch = channels[i];
+        const wasStabilized = Boolean(ch.stabilized);
+
+        // Advance wave propagation fronts across the channel.
+        if (ch.sourceA.propagation < 1) {
+          ch.sourceA.propagation = Math.min(1, ch.sourceA.propagation + propSpeed * dt);
+        }
+        if (ch.sourceB.propagation < 1) {
+          ch.sourceB.propagation = Math.min(1, ch.sourceB.propagation + propSpeed * dt);
+        }
+
+        const evalResult = interference.evaluateChannelInterference(
+          ch.sourceA,
+          ch.sourceB,
+          simTime
+        );
+        ch.interference = evalResult;
+        ch.stabilized = evalResult.stabilized;
+
+        if (!ch.manualOverride) {
+          ch.targetState = ch.stabilized ? 'crusted' : 'molten';
+        }
+
+        if (ch.stabilized && !wasStabilized) {
+          stateLabel = 'STABILIZED';
+          if (bus) {
+            bus.emit('audio:sfx', {
+              cue: 'channel_stabilized',
+              channelId: ch.id,
+              label: ch.label
+            });
+            bus.emit('puzzle:channelStabilized', {
+              channelId: ch.id,
+              label: ch.label,
+              score: evalResult.stabilizationScore,
+              message: `${ch.label} destructive interference locked — slag cooling into bridge!`
+            });
+          }
+        }
+
         const target = ch.targetState === 'crusted' ? 1 : 0;
         if (ch.crustProgress < target) {
-          ch.crustProgress = Math.min(1, ch.crustProgress + rate * dt);
+          ch.crustProgress = Math.min(1, ch.crustProgress + crustRate * dt);
         } else if (ch.crustProgress > target) {
-          ch.crustProgress = Math.max(0, ch.crustProgress - rate * dt);
+          ch.crustProgress = Math.max(0, ch.crustProgress - crustRate * dt);
         }
 
         if (ch.crustProgress >= 0.99) {
@@ -169,6 +243,15 @@
         }
 
         ch.hazardActive = ch.crustProgress < 0.85;
+
+        if (ch.stabilized || ch.state === 'crusted') {
+          stabilizedCount += 1;
+        }
+      }
+
+      targetsLocked = stabilizedCount;
+      if (channels.length > 0 && stabilizedCount === channels.length) {
+        stateLabel = 'RESONANT LOCK';
       }
     }
 
@@ -247,6 +330,8 @@
     }
 
     function update(dt, player) {
+      simTime += dt;
+
       for (let i = 0; i < nodes.length; i += 1) {
         if (nodes[i].pulse > 0) {
           nodes[i].pulse = Math.max(0, nodes[i].pulse - dt * 2.4);
@@ -257,8 +342,8 @@
         hazardFlashTimer = Math.max(0, hazardFlashTimer - dt);
       }
 
-      updateChannels(dt);
       updateSplitters(dt);
+      updateChannels(dt);
 
       if (showTimer && player) {
         timeRemainingSec = Math.max(0, timeRemainingSec - dt);
@@ -324,7 +409,7 @@
       sp.moveProgress = 0;
       sp.isMoving = true;
       sp.pulse = 1;
-      applySplitterToChannel(sp);
+      applySplitterToChannel(sp, true);
       lastInteractionTime = performance.now();
       stateLabel = 'ALIGNING';
 
@@ -377,6 +462,7 @@
       let message = `${node.label} (${node.type}) ready — optical beam mechanics pending.`;
       const linkedChannel = channels.find((ch) => ch.controllerNodeId === node.id);
       if (linkedChannel) {
+        linkedChannel.manualOverride = true;
         linkedChannel.targetState = linkedChannel.targetState === 'crusted' ? 'molten' : 'crusted';
         linkedChannel.state = 'cooling';
         message =

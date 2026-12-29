@@ -16,6 +16,7 @@
       InputModule,
       CollisionModule,
       LevelsModule,
+      InterferenceModule,
       PuzzlesModule,
       PlayerModule,
       SpritesModule,
@@ -37,7 +38,8 @@
     // Instantiate modular subsystems in clean dependency order.
     const collision = CollisionModule.createCollisionModule();
     const levels = LevelsModule.createLevelsModule();
-    const puzzles = PuzzlesModule.createPuzzlesModule({ bus });
+    const interference = InterferenceModule.createInterferenceModule();
+    const puzzles = PuzzlesModule.createPuzzlesModule({ bus, interference });
     const player = PlayerModule.createPlayerModule({ collision });
     const sprites = SpritesModule.createSpritesModule();
     const renderer = RenderingModule.createRenderingModule({ canvas, sprites });
@@ -105,6 +107,10 @@
 
       bus.on('puzzle:hazardHit', (payload) => {
         ui.showToast(payload.message, 'amber');
+      });
+
+      bus.on('puzzle:channelStabilized', (payload) => {
+        ui.showToast(payload.message);
       });
 
       bus.on('input:click', (payload) => {
@@ -271,7 +277,7 @@
       start,
       stop,
       getState: () => state,
-      modules: { input, collision, levels, puzzles, player, renderer, ui }
+      modules: { input, collision, levels, interference, puzzles, player, renderer, ui }
     };
   }
 

@@ -723,6 +723,308 @@
         penaltySec: 3,
         syncWindowSec: 9
       }
+    },
+    {
+      id: 'bay-05',
+      index: 5,
+      name: '05 · Crucible Collapse',
+      subtitle: 'Crucible Collapse',
+      isGuided: false,
+      guideText: 'FINAL CRUCIBLE: 4 coupled rings, 3 surging channels, rapid cooling. Sync all 4 rings before collapse!',
+      bounds: { x: 196, y: 204, w: 888, h: 408 },
+      spawn: { x: 236, y: 592 },
+      walls: [
+        { id: 'g5-step-west', x: 388, y: 516, w: 132, h: 24, label: 'DECK-W' },
+        { id: 'g5-step-east', x: 760, y: 516, w: 132, h: 24, label: 'DECK-E' },
+        { id: 'g5-bridge-west', x: 460, y: 410, w: 120, h: 24, label: 'SPAN-W' },
+        { id: 'g5-bridge-east', x: 700, y: 410, w: 120, h: 24, label: 'SPAN-E' }
+      ],
+      movingObstacles: [
+        {
+          id: 'g5-piston-west',
+          label: 'PST-W',
+          baseX: 344,
+          baseY: 500,
+          w: 28,
+          h: 40,
+          axis: 'y',
+          range: 56,
+          speed: 1.95,
+          phase: 0
+        },
+        {
+          id: 'g5-piston-east',
+          label: 'PST-E',
+          baseX: 908,
+          baseY: 500,
+          w: 28,
+          h: 40,
+          axis: 'y',
+          range: 56,
+          speed: 1.95,
+          phase: Math.PI
+        }
+      ],
+      puzzleNodes: [
+        { id: 'emitter-g5', type: 'emitter', x: 236, y: 564, angleDeg: 0, label: 'SRC-A' },
+        { id: 'splitter-g5-1', type: 'splitter', x: 454, y: 486, angleDeg: 45, label: 'BS-01' },
+        { id: 'mirror-g5-1', type: 'mirror', x: 560, y: 380, angleDeg: 135, label: 'M-01' },
+        { id: 'mirror-g5-2', type: 'mirror', x: 720, y: 380, angleDeg: 45, label: 'M-02' },
+        { id: 'splitter-g5-2', type: 'splitter', x: 826, y: 486, angleDeg: 45, label: 'BS-02' },
+        { id: 'receiver-g5', type: 'receiver', x: 1036, y: 564, angleDeg: 180, label: 'DET-01' }
+      ],
+      guideLinks: [
+        ['emitter-g5', 'splitter-g5-1'],
+        ['splitter-g5-1', 'mirror-g5-1'],
+        ['mirror-g5-1', 'mirror-g5-2'],
+        ['mirror-g5-2', 'splitter-g5-2'],
+        ['splitter-g5-1', 'splitter-g5-2'],
+        ['splitter-g5-2', 'receiver-g5']
+      ],
+      channels: [
+        {
+          id: 'slag-channel-g5-w',
+          label: 'CH-01',
+          x: 276,
+          y: 590,
+          w: 112,
+          h: 22,
+          flowDir: 1,
+          phaseOffset: 0,
+          waveNumber: 1.0,
+          sourceA: { amplitude: 1, direction: 1, phase: 0, propagation: 1 },
+          sourceB: { amplitude: 1, direction: 1, phase: 0, propagation: 1 },
+          state: 'molten',
+          crustProgress: 0,
+          controllerNodeId: 'emitter-g5',
+          coolingTimer: {
+            enabled: true,
+            durationSec: 20,
+            warningSec: 7,
+            criticalSec: 3.5,
+            coolingSpeed: 1.05
+          }
+        },
+        {
+          id: 'slag-channel-g5-c',
+          label: 'CH-02',
+          x: 580,
+          y: 410,
+          w: 120,
+          h: 22,
+          flowDir: -1,
+          phaseOffset: 0,
+          waveNumber: 1.12,
+          sourceA: { amplitude: 1, direction: -1, phase: Math.PI * 0.5, propagation: 1 },
+          sourceB: { amplitude: 1, direction: -1, phase: 0, propagation: 1 },
+          state: 'molten',
+          crustProgress: 0,
+          controllerNodeId: 'mirror-g5-1',
+          unstable: {
+            enabled: true,
+            calmSec: 5.0,
+            warningLeadSec: 1.8,
+            surgeSec: 2.2
+          },
+          coolingTimer: {
+            enabled: true,
+            durationSec: 19,
+            warningSec: 7,
+            criticalSec: 3.5,
+            coolingSpeed: 1.05
+          }
+        },
+        {
+          id: 'slag-channel-g5-e',
+          label: 'CH-03',
+          x: 892,
+          y: 590,
+          w: 112,
+          h: 22,
+          flowDir: 1,
+          phaseOffset: 0,
+          waveNumber: 1.08,
+          sourceA: { amplitude: 1, direction: 1, phase: Math.PI, propagation: 1 },
+          sourceB: { amplitude: 1, direction: 1, phase: 0, propagation: 1 },
+          state: 'molten',
+          crustProgress: 0,
+          controllerNodeId: 'splitter-g5-2',
+          unstable: {
+            enabled: true,
+            calmSec: 6.0,
+            warningLeadSec: 1.8,
+            surgeSec: 2.0
+          },
+          coolingTimer: {
+            enabled: true,
+            durationSec: 18,
+            warningSec: 7,
+            criticalSec: 3.5,
+            coolingSpeed: 1.05
+          }
+        }
+      ],
+      waveSplitters: [
+        {
+          id: 'wave-splitter-g5-w',
+          label: 'WS-01',
+          channelId: 'slag-channel-g5-w',
+          positionIndex: 0,
+          positions: [
+            { x: 264, y: 556, flowDir: 1, phaseOffset: 0, modeLabel: 'FWD · 0°' },
+            { x: 312, y: 556, flowDir: -1, phaseOffset: Math.PI * 0.5, modeLabel: 'REV · 90°' },
+            { x: 360, y: 556, flowDir: 1, phaseOffset: Math.PI * 1.5, modeLabel: 'FWD · 270°' },
+            { x: 408, y: 556, flowDir: -1, phaseOffset: Math.PI, modeLabel: 'REV · 180°' }
+          ]
+        },
+        {
+          id: 'wave-splitter-g5-c',
+          label: 'WS-02',
+          channelId: 'slag-channel-g5-c',
+          positionIndex: 0,
+          positions: [
+            { x: 548, y: 374, flowDir: -1, phaseOffset: 0, modeLabel: 'REV · 0°' },
+            { x: 604, y: 374, flowDir: 1, phaseOffset: Math.PI * 0.5, modeLabel: 'FWD · 90°' },
+            { x: 660, y: 374, flowDir: -1, phaseOffset: Math.PI, modeLabel: 'REV · 180°' },
+            { x: 716, y: 374, flowDir: 1, phaseOffset: Math.PI * 1.5, modeLabel: 'FWD · 270°' }
+          ]
+        },
+        {
+          id: 'wave-splitter-g5-e',
+          label: 'WS-03',
+          channelId: 'slag-channel-g5-e',
+          positionIndex: 0,
+          positions: [
+            { x: 860, y: 556, flowDir: 1, phaseOffset: 0, modeLabel: 'FWD · 0°' },
+            { x: 906, y: 556, flowDir: -1, phaseOffset: Math.PI * 0.5, modeLabel: 'REV · 90°' },
+            { x: 952, y: 556, flowDir: 1, phaseOffset: Math.PI, modeLabel: 'FWD · 180°' },
+            { x: 998, y: 556, flowDir: -1, phaseOffset: 0, modeLabel: 'REV · 0°' }
+          ]
+        }
+      ],
+      // 4 connected puzzle rings: WS-01(1), WS-02(2), WS-03(1) -> W=3, N=3, S=1, E=3.
+      puzzleRings: [
+        {
+          id: 'ring-g5-w',
+          label: 'RNG-W',
+          x: 420,
+          y: 468,
+          radius: 30,
+          teeth: 16,
+          direction: 1,
+          stepCount: 4,
+          phaseIndex: 0,
+          syncTargetIndex: 3,
+          linkedSplitterId: 'wave-splitter-g5-w',
+          channelId: 'slag-channel-g5-w',
+          coupledTo: [
+            { ringId: 'ring-g5-n', splitterId: 'wave-splitter-g5-c', stepDelta: 1 },
+            { ringId: 'ring-g5-s', stepDelta: 2 }
+          ]
+        },
+        {
+          id: 'ring-g5-n',
+          label: 'RNG-N',
+          x: 640,
+          y: 306,
+          radius: 30,
+          teeth: 14,
+          direction: -1,
+          stepCount: 4,
+          phaseIndex: 0,
+          syncTargetIndex: 3,
+          linkedSplitterId: 'wave-splitter-g5-c',
+          channelId: 'slag-channel-g5-c',
+          coupledTo: [
+            { ringId: 'ring-g5-e', splitterId: 'wave-splitter-g5-e', stepDelta: 1 },
+            { ringId: 'ring-g5-s', stepDelta: 1 }
+          ]
+        },
+        {
+          id: 'ring-g5-s',
+          label: 'RNG-S',
+          x: 640,
+          y: 494,
+          radius: 26,
+          teeth: 10,
+          direction: 1,
+          stepCount: 4,
+          phaseIndex: 0,
+          syncTargetIndex: 1,
+          linkedSplitterId: null,
+          channelId: null,
+          coupledTo: []
+        },
+        {
+          id: 'ring-g5-e',
+          label: 'RNG-E',
+          x: 860,
+          y: 468,
+          radius: 30,
+          teeth: 12,
+          direction: 1,
+          stepCount: 4,
+          phaseIndex: 0,
+          syncTargetIndex: 3,
+          linkedSplitterId: 'wave-splitter-g5-e',
+          channelId: 'slag-channel-g5-e',
+          coupledTo: [
+            { ringId: 'ring-g5-w', splitterId: 'wave-splitter-g5-w', stepDelta: 2 },
+            { ringId: 'ring-g5-s', stepDelta: 1 }
+          ]
+        }
+      ],
+      coupledGears: [
+        {
+          id: 'gear-g5-1',
+          x: 526,
+          y: 480,
+          size: 'large',
+          teeth: 10,
+          direction: -1,
+          ratio: 1.4,
+          driverRingId: 'ring-g5-w'
+        },
+        {
+          id: 'gear-g5-2',
+          x: 572,
+          y: 348,
+          size: 'medium',
+          teeth: 8,
+          direction: 1,
+          ratio: 1.8,
+          driverRingId: 'ring-g5-n'
+        },
+        {
+          id: 'gear-g5-3',
+          x: 708,
+          y: 348,
+          size: 'medium',
+          teeth: 8,
+          direction: -1,
+          ratio: 1.8,
+          driverRingId: 'ring-g5-s'
+        },
+        {
+          id: 'gear-g5-4',
+          x: 754,
+          y: 480,
+          size: 'small',
+          teeth: 6,
+          direction: 1,
+          ratio: 2.5,
+          driverRingId: 'ring-g5-e'
+        }
+      ],
+      puzzleConfig: {
+        mode: 'interference',
+        targetPhaseShift: Math.PI,
+        requiredDetectors: 3,
+        requireAllRingsSynced: true,
+        coolingSpeed: 1.05,
+        penaltySec: 3,
+        syncWindowSec: 7
+      }
     }
   ];
 

@@ -1438,7 +1438,7 @@
     // -----------------------------------------------------------------------
     // LAYER 6: CANVAS HUD LAYER (16:9 Stage Brackets & Pointer Reticle)
     // -----------------------------------------------------------------------
-    function renderHudLayer(scene) {
+    function renderHudLayer(scene, timeSec) {
       // Crisp 16:9 optical frame brackets anchoring the single-screen viewport.
       const bracketCol = 'rgba(240, 148, 54, 0.42)';
       px(bctx, 8, 8, 14, 1, bracketCol);
@@ -1449,6 +1449,9 @@
       px(bctx, 8, PH - 22, 1, 14, bracketCol);
       px(bctx, PW - 22, PH - 9, 14, 1, bracketCol);
       px(bctx, PW - 9, PH - 22, 1, 14, bracketCol);
+
+      // Contextual tutorial object highlights (non-blocking, disappears when completed).
+      drawTutorialHighlights(scene, timeSec);
 
       // Subtle world-space pointer reticle during active play.
       const ptr = scene.pointer;
@@ -1466,6 +1469,46 @@
         px(bctx, rx + 3, ry, 2, 1, col);
         px(bctx, rx, ry - 4, 1, 2, col);
         px(bctx, rx, ry + 3, 1, 2, col);
+      }
+    }
+
+    function drawTutorialHighlights(scene, timeSec) {
+      const tut = scene.tutorialState;
+      if (!tut || !tut.active || tut.completed || scene.state !== namespace.GameState.PLAYING) {
+        return;
+      }
+
+      const bob = Math.round(Math.sin(timeSec * 6) * 2);
+      const pulseCol = Math.sin(timeSec * 8) > 0 ? '#ffd478' : '#56f5ec';
+
+      if (tut.highlightType === 'splitter' && scene.puzzleState) {
+        const sp = (scene.puzzleState.splitters || []).find((s) => s.id === tut.highlightId);
+        if (!sp) return;
+        const x = Math.floor(sp.x / PIXEL_SCALE);
+        const y = Math.floor(sp.y / PIXEL_SCALE);
+
+        // Pulsing bracket & downward pointer arrow above WS-01.
+        bctx.strokeStyle = pulseCol;
+        bctx.lineWidth = 1;
+        bctx.strokeRect(x - 12, y - 10, 24, 22);
+
+        const ay = y - 22 + bob;
+        px(bctx, x - 1, ay - 6, 2, 5, '#ffd478');
+        px(bctx, x - 3, ay - 2, 6, 1, '#ffd478');
+        px(bctx, x - 2, ay - 1, 4, 1, '#ffd478');
+        px(bctx, x - 1, ay, 2, 1, '#fff3b8');
+      } else if (tut.highlightType === 'channel' && scene.puzzleState) {
+        const ch = (scene.puzzleState.channels || []).find((c) => c.id === tut.highlightId);
+        if (!ch) return;
+        const x = Math.floor(ch.x / PIXEL_SCALE);
+        const y = Math.floor(ch.y / PIXEL_SCALE);
+        const w = Math.floor(ch.w / PIXEL_SCALE);
+        const h = Math.floor(ch.h / PIXEL_SCALE);
+
+        // Pulsing cyan highlight frame around CH-01 while ripples cancel & crust forms.
+        bctx.strokeStyle = '#56f5ec';
+        bctx.lineWidth = 1;
+        bctx.strokeRect(x - 5, y - 4, w + 10, h + 8);
       }
     }
 

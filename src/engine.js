@@ -18,6 +18,7 @@
       LevelsModule,
       InterferenceModule,
       PuzzlesModule,
+      TutorialModule,
       PlayerModule,
       SpritesModule,
       RenderingModule,
@@ -40,6 +41,7 @@
     const levels = LevelsModule.createLevelsModule();
     const interference = InterferenceModule.createInterferenceModule();
     const puzzles = PuzzlesModule.createPuzzlesModule({ bus, interference });
+    const tutorial = TutorialModule.createTutorialModule({ bus });
     const player = PlayerModule.createPlayerModule({ collision });
     const sprites = SpritesModule.createSpritesModule();
     const renderer = RenderingModule.createRenderingModule({ canvas, sprites });
@@ -63,6 +65,7 @@
     function loadActiveLevel() {
       activeLevel = levels.getCurrentLevel();
       puzzles.loadLevel(activeLevel);
+      tutorial.loadLevel(activeLevel);
       player.spawn(activeLevel.spawn);
       renderer.prepareLevel(activeLevel);
     }
@@ -98,6 +101,7 @@
     function resetBay(silent) {
       if (!activeLevel) return;
       puzzles.reset();
+      tutorial.loadLevel(activeLevel);
       player.spawn(activeLevel.spawn);
       if (state === GameState.FAILED) {
         setState(GameState.PLAYING);
@@ -134,6 +138,14 @@
       });
 
       bus.on('puzzle:channelStabilized', (payload) => {
+        ui.showToast(payload.message);
+      });
+
+      bus.on('splitter:moved', (payload) => {
+        tutorial.onSplitterMoved(payload);
+      });
+
+      bus.on('tutorial:completed', (payload) => {
         ui.showToast(payload.message);
       });
 
@@ -219,6 +231,7 @@
           player.spawn(activeLevel.spawn);
         }
         puzzles.update(dt, player.getState());
+        tutorial.update(player.getState(), puzzles.getState());
         renderer.update(dt);
       } else if (state === GameState.MENU) {
         puzzles.update(dt * 0.5, null);
@@ -233,6 +246,7 @@
           level: activeLevel,
           player: player.getState(),
           puzzleState: puzzles.getState(),
+          tutorialState: tutorial.getState(),
           pointer: input.getPointer(),
           state
         },
@@ -253,6 +267,7 @@
           levelName: activeLevel.subtitle || activeLevel.name,
           isGuided: Boolean(activeLevel.isGuided),
           guideText: activeLevel.guideText || '',
+          tutorialState: tutorial.getState(),
           puzzleState: puzzles.getState(),
           player: player.getState(),
           pointer: input.getPointer(),
@@ -317,7 +332,7 @@
       start,
       stop,
       getState: () => state,
-      modules: { input, collision, levels, interference, puzzles, player, renderer, ui }
+      modules: { input, collision, levels, interference, puzzles, tutorial, player, renderer, ui }
     };
   }
 

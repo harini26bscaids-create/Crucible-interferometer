@@ -228,14 +228,18 @@
       }
 
       if (els.hudInstructionsPanel && els.hudInstructions) {
-        if (pState.nearbySplitter) {
+        const tut = data.tutorialState;
+        if (tut && tut.active && !tut.completed && tut.prompt) {
+          els.hudInstructionsPanel.classList.add('is-highlight');
+          els.hudInstructions.textContent = `STEP ${tut.step}/${tut.total} · ${tut.prompt}`;
+        } else if (pState.nearbySplitter) {
           els.hudInstructionsPanel.classList.add('is-highlight');
           els.hudInstructions.textContent = `Press [E] to shift ${pState.nearbySplitter.label} (${pState.nearbySplitter.modeLabel})`;
         } else if (pState.nearbyNode) {
           els.hudInstructionsPanel.classList.add('is-highlight');
           els.hudInstructions.textContent = `Press [E] to inspect ${pState.nearbyNode.label} (${pState.nearbyNode.type})`;
         } else if (data.isGuided) {
-          els.hudInstructionsPanel.classList.add('is-highlight');
+          els.hudInstructionsPanel.classList.remove('is-highlight');
           els.hudInstructions.textContent =
             locked >= total
               ? 'CH-01 stabilized! Walk across the cooled slag bridge to DET-01.'

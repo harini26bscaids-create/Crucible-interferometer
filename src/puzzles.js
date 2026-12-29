@@ -24,6 +24,7 @@
     let splitters = [];
     let rings = [];
     let gears = [];
+    let movingObstacles = [];
     let nearbyNode = null;
     let nearbySplitter = null;
     let stateLabel = 'STANDBY';
@@ -84,6 +85,26 @@
         };
       } else {
         ch.coolingTimer = null;
+      }
+
+      if (ch.unstable && ch.unstable.enabled) {
+        const calmSec = Number(ch.unstable.calmSec || 5.5);
+        const warningLeadSec = Number(ch.unstable.warningLeadSec || 2.0);
+        const surgeSec = Number(ch.unstable.surgeSec || 2.5);
+        ch.baseSourceADir = (ch.sourceA && ch.sourceA.direction === -1) ? -1 : 1;
+        ch.unstable = {
+          enabled: true,
+          calmSec,
+          warningLeadSec,
+          surgeSec,
+          cycleLen: calmSec + surgeSec,
+          cycleTimer: 0,
+          surgeWarning: false,
+          surgeActive: false,
+          warnEmitted: false
+        };
+      } else {
+        ch.unstable = null;
       }
 
       ch.sourceA = {
@@ -208,6 +229,25 @@
       };
     }
 
+    function normalizeObstacle(raw) {
+      return {
+        id: raw.id,
+        label: raw.label || 'PST',
+        baseX: raw.baseX,
+        baseY: raw.baseY,
+        x: raw.baseX,
+        y: raw.baseY,
+        w: raw.w || 28,
+        h: raw.h || 40,
+        axis: raw.axis || 'y',
+        range: raw.range || 48,
+        speed: raw.speed || 1.5,
+        phase: raw.phase || 0,
+        vx: 0,
+        vy: 0
+      };
+    }
+
     function loadLevel(level) {
       activeLevel = level;
       simTime = 0;
@@ -228,9 +268,12 @@
         active: node.type === 'emitter'
       }));
 
-      // Keep direct references on activeLevel.channels so collision & rendering stay synced.
+      // Keep direct references on activeLevel.channels and movingObstacles so collision & rendering stay synced.
       level.channels = (level.channels || []).map((ch) => normalizeChannel({ ...ch }));
       channels = level.channels;
+
+      level.movingObstacles = (level.movingObstacles || []).map((m) => normalizeObstacle(m));
+      movingObstacles = level.movingObstacles;
 
       splitters = (level.waveSplitters || []).map((sp) => normalizeSplitter(sp));
       rings = (level.puzzleRings || []).map((r) => normalizeRing(r));
@@ -356,14 +399,62 @@
       }
     }
 
+    function updateMovingObstacles(dt) {
+      for (let i = 0; i < movingObstacles.length; i += 1) {
+        const m = movingObstacles[i];
+        const prevX = m.x;
+        const prevY = m.y;
+        const offset = Math.sin(simTime * m.speed + m.phase) * m.range;
+        if (m.axis === 'x') {
+          m.x = m.baseX + offset;
+          m.y = m.baseY;
+        } else {
+          m.x = m.baseX;
+          m.y = m.baseY + offset;
+        }
+        m.vx = dt > 0 ? (m.x - prevX) / dt : 0;
+        m.vy = dt > 0 ? (m.y - prevY) / dt : 0;
+      }
+    }
+
     function updateChannels(dt) {
-      const crustRate = 0.85;
       const propSpeed = 2.6;
       let stabilizedCount = 0;
 
       for (let i = 0; i < channels.length; i += 1) {
         const ch = channels[i];
         const wasStabilized = Boolean(ch.stabilized);
+
+        // Unstable channel ripple-direction surge cycle (suppressed once channel locks).
+        if (ch.unstable && ch.unstable.enabled && !wasStabilized && !failed) {
+          const u = ch.unstable;
+          u.cycleTimer = (u.cycleTimer + dt) % u.cycleLen;
+          const inSurge = u.cycleTimer >= u.calmSec;
+          const inWarn = !inSurge && u.cycleTimer >= u.calmSec - u.warningLeadSec;
+
+          if (inWarn && !u.warnEmitted) {
+            u.warnEmitted = true;
+            if (bus) {
+              bus.emit('audio:sfx', { cue: 'surge_warning', channelId: ch.id, label: ch.label });
+              bus.emit('puzzle:surgeWarning', {
+                channelId: ch.id,
+                label: ch.label,
+                message: `SURGE INCOMING on ${ch.label} — ripples reversing soon!`
+              });
+            }
+          }
+          if (!inWarn && !inSurge) {
+            u.warnEmitted = false;
+          }
+
+          u.surgeWarning = inWarn;
+          u.surgeActive = inSurge;
+          ch.sourceA.direction = inSurge ? -ch.baseSourceADir : ch.baseSourceADir;
+        } else if (ch.unstable) {
+          ch.unstable.surgeWarning = false;
+          ch.unstable.surgeActive = false;
+          ch.sourceA.direction = ch.baseSourceADir;
+        }
 
         if (ch.sourceA.propagation < 1) {
           ch.sourceA.propagation = Math.min(1, ch.sourceA.propagation + propSpeed * dt);
@@ -668,6 +759,7 @@
 
       updateSplitters(dt);
       updateRingsAndGears(dt);
+      updateMovingObstacles(dt);
       updateChannels(dt);
 
       if (showTimer && player) {
@@ -722,6 +814,26 @@
           }
         }
       }
+    }
+
+    function notifyObstacleHit(obstacle) {
+      hazardFlashTimer = 1.0;
+      coolingStatus = 'CRITICAL';
+      coolingLevel = 'critical';
+      if (bus) {
+        bus.emit('audio:sfx', {
+          cue: 'piston_strike',
+          obstacleId: obstacle ? obstacle.id : null
+        });
+        if (obstacle) {
+          bus.emit('puzzle:hazardHit', {
+            channelId: obstacle.id,
+            label: obstacle.label,
+            message: `Thermal piston ${obstacle.label} impact! Explorer returned to safe bay.`
+          });
+        }
+      }
+      applyCoolingPenalty(2, `Piston ${obstacle ? obstacle.label : ''} impact (-2s cooling time)`);
     }
 
     function notifyHazardHit(channel) {
@@ -930,6 +1042,7 @@
         })),
         rings: rings.map((r) => ({ ...r })),
         gears: gears.map((g) => ({ ...g })),
+        movingObstacles: movingObstacles.map((m) => ({ ...m })),
         sharedSync: {
           ...sharedSync,
           ringAdjustments: sharedSync.ringAdjustments.map((a) => ({ ...a }))
@@ -941,6 +1054,7 @@
       loadLevel,
       update,
       notifyHazardHit,
+      notifyObstacleHit,
       applyCoolingPenalty,
       interactNear,
       interactAtPoint,

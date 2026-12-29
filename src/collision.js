@@ -153,6 +153,34 @@
         }
       }
 
+      // Resolve against moving thermal piston obstacles (solid pushback + top landing).
+      const moving = level.movingObstacles || [];
+      for (let i = 0; i < moving.length; i += 1) {
+        const m = moving[i];
+        const horizOverlap = x + halfW > m.x + 2 && x - halfW < m.x + m.w - 2;
+        if (horizOverlap && vy >= 0 && prevBottom <= m.y + 8 && y + halfH >= m.y) {
+          y = m.y - halfH;
+          vy = 0;
+          grounded = true;
+          onPlatformId = m.id || 'moving-obstacle';
+          continue;
+        }
+        const overlapX = x + halfW > m.x && x - halfW < m.x + m.w;
+        const overlapY = y + halfH > m.y + 4 && y - halfH < m.y + m.h - 2;
+        if (overlapX && overlapY) {
+          const pushLeft = x + halfW - m.x;
+          const pushRight = m.x + m.w - (x - halfW);
+          if (pushLeft < pushRight) {
+            x = m.x - halfW;
+            if (vx > 0) vx = 0;
+          } else {
+            x = m.x + m.w + halfW;
+            if (vx < 0) vx = 0;
+          }
+          collided = true;
+        }
+      }
+
       // Land on main steel bay floor (dipping slightly into uncrusted molten channels).
       const floorY = bounds.y + bounds.h;
       const channels = level.channels || [];
@@ -206,6 +234,34 @@
     }
 
     /**
+     * Detects when a descending moving thermal piston strikes the explorer's head/body.
+     */
+    function checkMovingObstacleHazard(entity, obstacles) {
+      if (!entity || !obstacles || obstacles.length === 0) {
+        return { hit: false, obstacle: null };
+      }
+
+      const halfW = (entity.width || 24) * 0.35;
+      const halfH = (entity.height || 40) * 0.5;
+      const left = entity.x - halfW;
+      const right = entity.x + halfW;
+      const top = entity.y - halfH;
+      const bottom = entity.y + halfH;
+
+      for (let i = 0; i < obstacles.length; i += 1) {
+        const m = obstacles[i];
+        if ((m.vy || 0) <= 0) continue; // Only hazardous while descending
+        const overlapX = right > m.x + 3 && left < m.x + m.w - 3;
+        const overlapY = top <= m.y + m.h && bottom >= m.y + m.h - 10;
+        if (overlapX && overlapY && entity.grounded) {
+          return { hit: true, obstacle: m };
+        }
+      }
+
+      return { hit: false, obstacle: null };
+    }
+
+    /**
      * Ray-segment intersection utility reserved for future laser beam tracing.
      * TODO: Use in PuzzlesModule once active beam reflection gameplay is added.
      */
@@ -241,6 +297,7 @@
       resolveEntityAgainstLevel,
       resolvePlatformerEntity,
       checkChannelHazard,
+      checkMovingObstacleHazard,
       intersectRaySegment
     };
   }

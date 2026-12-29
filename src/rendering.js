@@ -751,6 +751,79 @@
 
       // Narrow molten-lava / cooling-slag deck channels (central hazard & bridge mechanic).
       drawMoltenChannels(level.channels || [], timeSec);
+
+      // Moving thermal piston obstacles & warning beacons.
+      drawMovingObstacles(level.movingObstacles || [], timeSec);
+      drawWarningBeacons(level.channels || [], timeSec);
+    }
+
+    function drawMovingObstacles(obstacles, timeSec) {
+      for (let i = 0; i < obstacles.length; i += 1) {
+        const m = obstacles[i];
+        const x = Math.floor(m.x / PIXEL_SCALE);
+        const y = Math.floor(m.y / PIXEL_SCALE);
+        const w = Math.floor(m.w / PIXEL_SCALE);
+        const h = Math.floor(m.h / PIXEL_SCALE);
+        const minY = Math.floor((m.baseY - m.range) / PIXEL_SCALE);
+        const maxY = Math.floor((m.baseY + m.range) / PIXEL_SCALE) + h;
+
+        // Vertical guide rail track.
+        px(bctx, x + Math.floor(w * 0.5) - 2, minY, 4, maxY - minY, '#101319');
+        px(bctx, x + Math.floor(w * 0.5) - 1, minY, 2, maxY - minY, '#3a4254');
+
+        // Shadow & heavy iron piston block.
+        px(bctx, x + 2, y + 2, w, h, 'rgba(0, 0, 0, 0.45)');
+        px(bctx, x, y, w, h, '#141820');
+        px(bctx, x + 1, y + 1, w - 2, h - 2, '#2a3140');
+        px(bctx, x + 1, y + 1, w - 2, 2, '#58647c');
+
+        // Brass collar & glowing molten core slit.
+        px(bctx, x, y + Math.floor(h * 0.5) - 2, w, 4, '#6b4824');
+        const glow = 0.65 + Math.sin(timeSec * 8 + i) * 0.35;
+        px(bctx, x + 3, y + Math.floor(h * 0.5) - 1, w - 6, 2, `rgba(255, 136, 36, ${glow.toFixed(2)})`);
+
+        // Hazard bottom crusher teeth when descending.
+        const descending = (m.vy || 0) > 0;
+        const tipCol = descending ? '#ff6464' : '#c88b2e';
+        for (let tx = x + 1; tx < x + w - 2; tx += 4) {
+          px(bctx, tx, y + h - 2, 2, 2, tipCol);
+        }
+
+        bctx.font = 'bold 5px "Cascadia Code", Consolas, monospace';
+        bctx.textAlign = 'center';
+        bctx.textBaseline = 'bottom';
+        bctx.fillStyle = descending ? '#ff9c9c' : '#ffd478';
+        bctx.fillText(m.label, x + w * 0.5, y - 2);
+      }
+    }
+
+    function drawWarningBeacons(channels, timeSec) {
+      let anyWarn = false;
+      let anyCrit = false;
+      for (let i = 0; i < channels.length; i += 1) {
+        const ch = channels[i];
+        if (ch.stabilized) continue;
+        if (ch.coolingTimer && (ch.coolingTimer.criticalActive || (ch.unstable && ch.unstable.surgeActive))) {
+          anyCrit = true;
+        } else if ((ch.coolingTimer && ch.coolingTimer.warningActive) || (ch.unstable && ch.unstable.surgeWarning)) {
+          anyWarn = true;
+        }
+      }
+      if (!anyWarn && !anyCrit) return;
+
+      const flash = Math.sin(timeSec * (anyCrit ? 16 : 9)) > 0;
+      const col = anyCrit ? (flash ? '#ff4d4d' : '#9c1c1c') : (flash ? '#ffbe38' : '#8c5318');
+      const beacons = [
+        [106, 98],
+        [534, 98]
+      ];
+      for (const [bx, by] of beacons) {
+        px(bctx, bx - 3, by - 3, 6, 6, '#101319');
+        px(bctx, bx - 2, by - 2, 4, 4, col);
+        if (flash) {
+          drawSteppedGlow(bx, by, 18, anyCrit ? '255, 77, 77' : '255, 180, 48', 0.25, 3);
+        }
+      }
     }
 
     function drawMoltenChannels(channels, timeSec) {
@@ -871,13 +944,24 @@
           px(bctx, barX, barY, fillW, 2, ch.stabilized ? '#56f5ec' : '#f09436');
         }
 
-        // Compact channel ID & stabilization tag below trough.
+        // Compact channel ID, surge warning, & stabilization tag below trough.
         bctx.font = 'bold 5px "Cascadia Code", Consolas, monospace';
         bctx.textAlign = 'center';
         bctx.textBaseline = 'top';
         bctx.fillStyle = ch.stabilized ? '#8bfaf3' : (ch.hazardActive ? '#ffbe6b' : '#7cfbf3');
         let statusTag = ch.stabilized ? `${ch.label} · STABLE` : ch.label;
-        if (!ch.stabilized && ch.coolingTimer && ch.coolingTimer.enabled) {
+        if (!ch.stabilized && ch.unstable && ch.unstable.surgeActive) {
+          const arcX = x + Math.floor(((timeSec * 48) % Math.max(8, w - 8)));
+          px(bctx, arcX, y + 2, 5, 2, '#fff5b8');
+          px(bctx, x - 3, y - 2, w + 6, 1, '#ff4d4d');
+          statusTag = `${ch.label} · SURGE!`;
+          bctx.fillStyle = '#ff6b6b';
+        } else if (!ch.stabilized && ch.unstable && ch.unstable.surgeWarning) {
+          const flash = Math.sin(timeSec * 14) > 0;
+          px(bctx, x - 3, y - 2, w + 6, 1, flash ? '#ffbe38' : '#b83214');
+          statusTag = `${ch.label} · SURGE WARN`;
+          bctx.fillStyle = flash ? '#ffd478' : '#ff9d2e';
+        } else if (!ch.stabilized && ch.coolingTimer && ch.coolingTimer.enabled) {
           const secs = Math.max(0, Math.ceil(ch.coolingTimer.remainingSec));
           statusTag = `${ch.label} · ${secs}s`;
           if (ch.coolingTimer.warningActive) {

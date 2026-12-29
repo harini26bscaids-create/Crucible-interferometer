@@ -453,7 +453,7 @@
       name: '04 · Furnace of Fractured Waves',
       subtitle: 'Furnace of Fractured Waves',
       isGuided: false,
-      guideText: '3 fractured channels, 3 wave-splitters, and 3 coupled rings! Synchronize all 3 targets together.',
+      guideText: 'Faster cooling, moving pistons, and surging CH-02 ripples! Lock all 3 lanes between surges.',
       bounds: { x: 196, y: 204, w: 888, h: 408 },
       spawn: { x: 236, y: 592 },
       walls: [
@@ -461,6 +461,33 @@
         { id: 'g4-step-east', x: 760, y: 516, w: 132, h: 24, label: 'DECK-E' },
         { id: 'g4-bridge-west', x: 460, y: 410, w: 120, h: 24, label: 'SPAN-W' },
         { id: 'g4-bridge-east', x: 700, y: 410, w: 120, h: 24, label: 'SPAN-E' }
+      ],
+      // Rhythmic moving thermal pistons guarding the lower-to-upper foundry approaches.
+      movingObstacles: [
+        {
+          id: 'piston-west',
+          label: 'PST-W',
+          baseX: 344,
+          baseY: 500,
+          w: 28,
+          h: 40,
+          axis: 'y',
+          range: 54,
+          speed: 1.55,
+          phase: 0
+        },
+        {
+          id: 'piston-east',
+          label: 'PST-E',
+          baseX: 908,
+          baseY: 500,
+          w: 28,
+          h: 40,
+          axis: 'y',
+          range: 54,
+          speed: 1.55,
+          phase: Math.PI
+        }
       ],
       puzzleNodes: [
         { id: 'emitter-g4', type: 'emitter', x: 236, y: 564, angleDeg: 0, label: 'SRC-A' },
@@ -495,10 +522,10 @@
           controllerNodeId: 'emitter-g4',
           coolingTimer: {
             enabled: true,
-            durationSec: 28,
+            durationSec: 24,
             warningSec: 8,
             criticalSec: 4,
-            coolingSpeed: 0.78
+            coolingSpeed: 0.92
           }
         },
         {
@@ -516,12 +543,18 @@
           state: 'molten',
           crustProgress: 0,
           controllerNodeId: 'mirror-g4-1',
+          unstable: {
+            enabled: true,
+            calmSec: 5.5,
+            warningLeadSec: 2.0,
+            surgeSec: 2.5
+          },
           coolingTimer: {
             enabled: true,
-            durationSec: 26,
+            durationSec: 22,
             warningSec: 8,
             criticalSec: 4,
-            coolingSpeed: 0.78
+            coolingSpeed: 0.92
           }
         },
         {
@@ -541,10 +574,10 @@
           controllerNodeId: 'splitter-g4-2',
           coolingTimer: {
             enabled: true,
-            durationSec: 24,
+            durationSec: 20,
             warningSec: 8,
             criticalSec: 4,
-            coolingSpeed: 0.78
+            coolingSpeed: 0.92
           }
         }
       ],
@@ -686,7 +719,7 @@
         targetPhaseShift: Math.PI,
         requiredDetectors: 3,
         requireAllRingsSynced: true,
-        coolingSpeed: 0.78,
+        coolingSpeed: 0.92,
         penaltySec: 3,
         syncWindowSec: 9
       }

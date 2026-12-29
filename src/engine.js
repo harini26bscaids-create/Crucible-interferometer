@@ -172,6 +172,10 @@
         ui.showToast(payload.message, 'amber');
       });
 
+      bus.on('puzzle:surgeWarning', (payload) => {
+        ui.showToast(payload.message, 'amber');
+      });
+
       bus.on('puzzle:penalty', (payload) => {
         ui.showToast(payload.reason, 'amber');
       });
@@ -301,8 +305,12 @@
         player.update(dt, input, activeLevel);
         const pState = player.getState();
         const hazard = collision.checkChannelHazard(pState, activeLevel.channels);
+        const obsHazard = collision.checkMovingObstacleHazard(pState, activeLevel.movingObstacles);
         if (hazard.hit) {
           puzzles.notifyHazardHit(hazard.channel);
+          player.spawn(activeLevel.spawn);
+        } else if (obsHazard.hit) {
+          puzzles.notifyObstacleHit(obsHazard.obstacle);
           player.spawn(activeLevel.spawn);
         }
         puzzles.update(dt, player.getState());

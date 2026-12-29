@@ -76,7 +76,10 @@
     function startPlay() {
       if (state === GameState.LOADING) return;
       setState(GameState.PLAYING);
-      ui.showToast('Calibration Bay 01 active — A/D or Arrows to move, W/Up/Space to jump.', 'amber');
+      const msg = activeLevel && activeLevel.isGuided
+        ? 'Foundry Initiation: Shift WS-01 with [E] to cancel the molten ripples.'
+        : 'Calibration Bay active — A/D or Arrows to move, W/Up/Space to jump.';
+      ui.showToast(msg, 'amber');
     }
 
     function togglePause() {
@@ -248,6 +251,8 @@
           gameTitle: Config.TITLE,
           levelIndex: activeLevel.index,
           levelName: activeLevel.subtitle || activeLevel.name,
+          isGuided: Boolean(activeLevel.isGuided),
+          guideText: activeLevel.guideText || '',
           puzzleState: puzzles.getState(),
           player: player.getState(),
           pointer: input.getPointer(),

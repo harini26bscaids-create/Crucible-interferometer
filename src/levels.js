@@ -1,7 +1,8 @@
 /**
  * LevelsModule
  * Stores structured level definitions and provides lookup helpers.
- * Starts with Bay 01 ("Calibration Bay") as a minimal sandbox ready for expansion.
+ * Level 1 ("Foundry Initiation") is a calm, guided starter stage.
+ * Level 2 ("Coupled Resonance") introduces dual channels and coupled gear trains.
  */
 (function (namespace) {
   'use strict';
@@ -10,24 +11,101 @@
     {
       id: 'bay-01',
       index: 1,
-      name: '01 · Calibration',
-      subtitle: 'Crucible Foundry Sandbox',
-      // Elevated steel calibration platform centered inside the molten-lava foundry chasm.
+      name: '01 · Foundry Initiation',
+      subtitle: 'Foundry Initiation',
+      isGuided: true,
+      guideText: 'Walk to WS-01 and press [E] to align REV · 180° and cancel the ripples.',
+      bounds: { x: 196, y: 204, w: 888, h: 408 },
+      spawn: { x: 320, y: 592 },
+      walls: [
+        // Single gentle elevated platform for optional exploration above the channel.
+        { id: 'platform-center', x: 548, y: 452, w: 184, h: 24, label: 'CATWALK-01' }
+      ],
+      puzzleNodes: [
+        { id: 'emitter-init', type: 'emitter', x: 256, y: 564, angleDeg: 0, label: 'SRC-A' },
+        { id: 'receiver-init', type: 'receiver', x: 1004, y: 564, angleDeg: 180, label: 'DET-01' }
+      ],
+      // Single molten-slag channel with two simple ripple sources and slow, forgiving cooling.
+      channels: [
+        {
+          id: 'slag-channel-init',
+          label: 'CH-01',
+          x: 560,
+          y: 590,
+          w: 160,
+          h: 22,
+          flowDir: 1,
+          phaseOffset: 0,
+          sourceA: { amplitude: 1, direction: 1, phase: 0, propagation: 1 },
+          sourceB: { amplitude: 1, direction: 1, phase: 0, propagation: 1 },
+          state: 'molten',
+          crustProgress: 0,
+          coolingTimer: {
+            enabled: true,
+            durationSec: 45,
+            warningSec: 10,
+            coolingSpeed: 0.35
+          }
+        }
+      ],
+      // Single movable wave-splitter teaching destructive cancellation (FWD 0° -> REV 180°).
+      waveSplitters: [
+        {
+          id: 'wave-splitter-init',
+          label: 'WS-01',
+          channelId: 'slag-channel-init',
+          positionIndex: 0,
+          positions: [
+            { x: 472, y: 556, flowDir: 1, phaseOffset: 0, modeLabel: 'FWD · 0°' },
+            { x: 532, y: 556, flowDir: -1, phaseOffset: Math.PI, modeLabel: 'REV · 180°' }
+          ]
+        }
+      ],
+      // Single uncoupled synchronization ring showing clear alignment feedback.
+      puzzleRings: [
+        {
+          id: 'ring-init',
+          label: 'RNG-01',
+          x: 640,
+          y: 516,
+          radius: 30,
+          teeth: 12,
+          direction: 1,
+          stepCount: 2,
+          phaseIndex: 0,
+          syncTargetIndex: 1,
+          linkedSplitterId: 'wave-splitter-init',
+          channelId: 'slag-channel-init',
+          coupledTo: []
+        }
+      ],
+      coupledGears: [],
+      puzzleConfig: {
+        mode: 'guided-interference',
+        targetPhaseShift: Math.PI,
+        requiredDetectors: 1,
+        coolingSpeed: 0.35,
+        penaltySec: 2
+      }
+    },
+    {
+      id: 'bay-02',
+      index: 2,
+      name: '02 · Coupled Resonance',
+      subtitle: 'Coupled Resonance',
+      isGuided: false,
       bounds: { x: 196, y: 204, w: 888, h: 408 },
       spawn: { x: 356, y: 592 },
       walls: [
-        // Stepped riveted steel platforms reachable via jumping.
         { id: 'pillar-north', x: 548, y: 404, w: 184, h: 24, label: 'BAFFLE-N' },
         { id: 'pillar-south', x: 548, y: 516, w: 184, h: 24, label: 'BAFFLE-S' }
       ],
-      // Optical anchor pedestals positioned on floor and platforms for E-key inspection.
       puzzleNodes: [
         { id: 'emitter-alpha', type: 'emitter', x: 276, y: 564, angleDeg: 0, label: 'SRC-A' },
         { id: 'mirror-north', type: 'mirror', x: 640, y: 374, angleDeg: 135, label: 'M-01' },
         { id: 'splitter-main', type: 'splitter', x: 640, y: 486, angleDeg: 45, label: 'BS-01' },
         { id: 'receiver-core', type: 'receiver', x: 1004, y: 564, angleDeg: 180, label: 'DET-01' }
       ],
-      // Narrow molten-lava channels embedded in the bay floor (central hazard & cooling mechanic).
       channels: [
         {
           id: 'slag-channel-west',
@@ -66,7 +144,6 @@
           }
         }
       ],
-      // Mechanical wave-splitters mounted on rails beside molten channels.
       waveSplitters: [
         {
           id: 'wave-splitter-west',
@@ -91,7 +168,6 @@
           ]
         }
       ],
-      // Mechanical puzzle rings coupled via a multi-size meshing gear train.
       puzzleRings: [
         {
           id: 'ring-west',
@@ -126,7 +202,6 @@
           coupledTo: []
         }
       ],
-      // Intermediate meshing gears transferring rotation between neighboring puzzle rings.
       coupledGears: [
         {
           id: 'gear-train-1',
@@ -159,7 +234,6 @@
           driverRingId: 'ring-west'
         }
       ],
-      // Level-wide puzzle & cooling hazard configuration.
       puzzleConfig: {
         mode: 'interference',
         targetPhaseShift: Math.PI,

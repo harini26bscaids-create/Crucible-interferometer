@@ -234,6 +234,12 @@
         } else if (pState.nearbyNode) {
           els.hudInstructionsPanel.classList.add('is-highlight');
           els.hudInstructions.textContent = `Press [E] to inspect ${pState.nearbyNode.label} (${pState.nearbyNode.type})`;
+        } else if (data.isGuided) {
+          els.hudInstructionsPanel.classList.add('is-highlight');
+          els.hudInstructions.textContent =
+            locked >= total
+              ? 'CH-01 stabilized! Walk across the cooled slag bridge to DET-01.'
+              : (data.guideText || 'Walk to WS-01 and press [E] to align REV · 180°.');
         } else {
           els.hudInstructionsPanel.classList.remove('is-highlight');
           els.hudInstructions.textContent =

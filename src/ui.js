@@ -30,7 +30,7 @@
       loadingPercent: document.getElementById('loading-percent'),
       loadingModules: document.getElementById('loading-modules'),
       menuScreen: document.getElementById('menu-screen'),
-      menuLevels: document.getElementById('menu-levels'),
+      menuLevelList: document.getElementById('menu-level-list'),
       pauseScreen: document.getElementById('pause-screen'),
       failScreen: document.getElementById('fail-screen'),
       failReason: document.getElementById('fail-reason'),
@@ -205,44 +205,41 @@
       els.hud.hidden = state === GameState.MENU;
     }
 
-    function renderLevelSelector(levelList, progState) {
-      if (!els.menuLevels) return;
-      els.menuLevels.innerHTML = '';
-      const highest = progState ? progState.highestUnlockedIndex : 0;
-      const current = progState ? progState.currentIndex : 0;
-      const completed = new Set((progState && progState.completedIds) || []);
+    function renderLevelSelect(levelsList, progressionState, selectedIndex) {
+      if (!els.menuLevelList) return;
+      els.menuLevelList.innerHTML = '';
 
-      for (let i = 0; i < levelList.length; i += 1) {
-        const lvl = levelList[i];
-        const unlocked = i <= highest;
-        const cleared = completed.has(lvl.id);
+      for (let i = 0; i < levelsList.length; i += 1) {
+        const lvl = levelsList[i];
+        const unlocked = i <= progressionState.highestUnlockedIndex;
+        const cleared = progressionState.completedLevelIds.includes(lvl.id);
 
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'level-row';
-        if (i === current) btn.classList.add('is-selected');
-        if (cleared) btn.classList.add('is-cleared');
+        btn.className = `level-select-btn${i === selectedIndex ? ' is-selected' : ''}`;
         btn.disabled = !unlocked;
+        btn.setAttribute('data-level-index', String(i));
 
         const nameSpan = document.createElement('span');
+        nameSpan.className = 'level-select-name';
         nameSpan.textContent = lvl.name;
 
-        const statusSpan = document.createElement('span');
-        statusSpan.className = 'level-status';
-        statusSpan.textContent = !unlocked ? 'LOCKED' : cleared ? 'CLEARED' : 'READY';
+        const badgeSpan = document.createElement('span');
+        badgeSpan.className = `level-select-badge ${
+          cleared ? 'is-cleared' : unlocked ? 'is-ready' : ''
+        }`;
+        badgeSpan.textContent = cleared ? 'CLEARED' : unlocked ? 'READY' : 'LOCKED';
 
         btn.appendChild(nameSpan);
-        btn.appendChild(statusSpan);
-        btn.addEventListener('click', () => {
-          if (unlocked && callbacks.onSelectLevel) {
-            callbacks.onSelectLevel(i);
-          }
-        });
-        els.menuLevels.appendChild(btn);
-      }
+        btn.appendChild(badgeSpan);
 
-      if (els.btnStart && levelList[current]) {
-        els.btnStart.textContent = `Enter Bay ${String(levelList[current].index).padStart(2, '0')}`;
+        if (unlocked) {
+          btn.addEventListener('click', () => {
+            if (callbacks.onSelectLevel) callbacks.onSelectLevel(i);
+          });
+        }
+
+        els.menuLevelList.appendChild(btn);
       }
     }
 
@@ -373,7 +370,7 @@
       setState,
       setFailReason,
       setWinInfo,
-      renderLevelSelector,
+      renderLevelSelect,
       updateHUD,
       showToast,
       showError

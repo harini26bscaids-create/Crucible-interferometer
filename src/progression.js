@@ -1,7 +1,7 @@
 /**
  * ProgressionModule
- * Reusable level-unlock and completion persistence backed by localStorage.
- * Safely handles unavailable storage (e.g. private browsing or headless tests).
+ * Reusable level-unlock and player-progress persistence using localStorage
+ * with safe in-memory fallback. Automatically scales as new levels are added.
  */
 (function (namespace) {
   'use strict';
@@ -9,110 +9,137 @@
   const STORAGE_KEY = 'g0514_crucible_progress_v1';
 
   function createProgressionModule(options) {
-    const storage =
-      (options && options.storage) ||
-      (typeof window !== 'undefined' && window.localStorage ? window.localStorage : null);
+    const opts = options || {};
+    const storageKey = opts.storageKey || STORAGE_KEY;
 
+    let totalLevels = Math.max(1, opts.totalLevels || 1);
     let state = {
       highestUnlockedIndex: 0,
-      currentIndex: 0,
-      completedIds: []
+      currentLevelIndex: 0,
+      completedLevelIds: []
     };
 
-    function load() {
-      if (!storage) return getState();
+    function readStorage() {
       try {
-        const raw = storage.getItem(STORAGE_KEY);
-        if (!raw) return getState();
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') {
-          state.highestUnlockedIndex = Math.max(0, Number(parsed.highestUnlockedIndex || 0));
-          state.currentIndex = Math.max(
-            0,
-            Math.min(state.highestUnlockedIndex, Number(parsed.currentIndex || 0))
-          );
-          state.completedIds = Array.isArray(parsed.completedIds)
-            ? parsed.completedIds.filter((id) => typeof id === 'string')
-            : [];
+        if (typeof window !== 'undefined' && window.localStorage) {
+          const raw = window.localStorage.getItem(storageKey);
+          if (raw) {
+            return JSON.parse(raw);
+          }
         }
-      } catch (err) {
-        // Ignore malformed or blocked storage gracefully.
+      } catch (_) {
+        // Ignore storage access errors (e.g. private mode / sandboxed iframe).
       }
-      return getState();
+      return null;
     }
 
-    function save() {
-      if (!storage) return false;
+    function writeStorage() {
       try {
-        storage.setItem(STORAGE_KEY, JSON.stringify(state));
-        return true;
-      } catch (err) {
-        return false;
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.setItem(storageKey, JSON.stringify(state));
+          return true;
+        }
+      } catch (_) {
+        // Ignore storage write errors.
       }
+      return false;
+    }
+
+    function sanitize(parsed) {
+      const data = parsed && typeof parsed === 'object' ? parsed : {};
+      const maxIdx = Math.max(0, totalLevels - 1);
+      const completed = Array.isArray(data.completedLevelIds)
+        ? data.completedLevelIds.filter((id) => typeof id === 'string')
+        : [];
+
+      let highest = Number.isInteger(data.highestUnlockedIndex)
+        ? Math.max(0, data.highestUnlockedIndex)
+        : 0;
+      // Ensure unlocking scales smoothly if completed levels >= highest.
+      highest = Math.max(highest, Math.min(maxIdx, completed.length));
+
+      const current = Number.isInteger(data.currentLevelIndex)
+        ? Math.max(0, Math.min(Math.min(highest, maxIdx), data.currentLevelIndex))
+        : 0;
+
+      return {
+        highestUnlockedIndex: highest,
+        currentLevelIndex: current,
+        completedLevelIds: Array.from(new Set(completed))
+      };
+    }
+
+    function load(levelCount) {
+      if (typeof levelCount === 'number' && levelCount > 0) {
+        totalLevels = levelCount;
+      }
+      state = sanitize(readStorage());
+      writeStorage();
+      return getState();
     }
 
     function isUnlocked(index) {
-      return index >= 0 && index <= state.highestUnlockedIndex;
+      return index >= 0 && index < totalLevels && index <= state.highestUnlockedIndex;
     }
 
     function isCompleted(levelId) {
-      return state.completedIds.includes(levelId);
+      return state.completedLevelIds.includes(levelId);
     }
 
-    function setCurrentIndex(index, totalLevels) {
-      const maxIdx = typeof totalLevels === 'number' ? Math.max(0, totalLevels - 1) : index;
-      const clamped = Math.max(0, Math.min(maxIdx, index));
-      if (!isUnlocked(clamped)) return false;
-      state.currentIndex = clamped;
-      save();
+    function setCurrentIndex(index) {
+      if (!isUnlocked(index)) return false;
+      state.currentLevelIndex = index;
+      writeStorage();
       return true;
     }
 
-    function unlockNext(completedIndex, levelId, totalLevels) {
-      if (levelId && !state.completedIds.includes(levelId)) {
-        state.completedIds.push(levelId);
+    function markCompleted(levelId, levelIndex, levelCount) {
+      if (typeof levelCount === 'number' && levelCount > 0) {
+        totalLevels = levelCount;
       }
-      const nextIndex = completedIndex + 1;
-      const maxIndex = typeof totalLevels === 'number' ? Math.max(0, totalLevels - 1) : nextIndex;
-      if (nextIndex <= maxIndex && nextIndex > state.highestUnlockedIndex) {
-        state.highestUnlockedIndex = nextIndex;
+      if (levelId && !state.completedLevelIds.includes(levelId)) {
+        state.completedLevelIds.push(levelId);
       }
-      save();
-      return getState();
+      const nextUnlock = levelIndex + 1;
+      if (nextUnlock > state.highestUnlockedIndex) {
+        state.highestUnlockedIndex = nextUnlock;
+      }
+      writeStorage();
+      return {
+        unlockedNext: nextUnlock < totalLevels,
+        nextIndex: Math.min(nextUnlock, totalLevels - 1),
+        state: getState()
+      };
     }
 
     function resetProgress() {
       state = {
         highestUnlockedIndex: 0,
-        currentIndex: 0,
-        completedIds: []
+        currentLevelIndex: 0,
+        completedLevelIds: []
       };
-      save();
+      writeStorage();
       return getState();
     }
 
     function getState() {
       return {
         highestUnlockedIndex: state.highestUnlockedIndex,
-        currentIndex: state.currentIndex,
-        completedIds: [...state.completedIds]
+        currentLevelIndex: state.currentLevelIndex,
+        completedLevelIds: [...state.completedLevelIds]
       };
     }
 
     return {
       load,
-      save,
       isUnlocked,
       isCompleted,
       setCurrentIndex,
-      unlockNext,
+      markCompleted,
       resetProgress,
       getState
     };
   }
 
-  namespace.modules.ProgressionModule = {
-    createProgressionModule,
-    STORAGE_KEY
-  };
+  namespace.modules.ProgressionModule = { createProgressionModule };
 })(window.CrucibleGame);

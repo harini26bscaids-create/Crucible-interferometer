@@ -902,7 +902,7 @@
         for (let i = 0; i < nodes.length; i += 1) {
           byId[nodes[i].id] = nodes[i];
         }
-        const links = [
+        const links = (scene.level && scene.level.guideLinks) || [
           ['emitter-alpha', 'mirror-north'],
           ['mirror-north', 'splitter-main'],
           ['splitter-main', 'receiver-core']

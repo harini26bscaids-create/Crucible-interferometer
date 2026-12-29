@@ -446,6 +446,250 @@
         penaltySec: 3,
         syncWindowSec: 8
       }
+    },
+    {
+      id: 'bay-04',
+      index: 4,
+      name: '04 · Furnace of Fractured Waves',
+      subtitle: 'Furnace of Fractured Waves',
+      isGuided: false,
+      guideText: '3 fractured channels, 3 wave-splitters, and 3 coupled rings! Synchronize all 3 targets together.',
+      bounds: { x: 196, y: 204, w: 888, h: 408 },
+      spawn: { x: 236, y: 592 },
+      walls: [
+        { id: 'g4-step-west', x: 388, y: 516, w: 132, h: 24, label: 'DECK-W' },
+        { id: 'g4-step-east', x: 760, y: 516, w: 132, h: 24, label: 'DECK-E' },
+        { id: 'g4-bridge-west', x: 460, y: 410, w: 120, h: 24, label: 'SPAN-W' },
+        { id: 'g4-bridge-east', x: 700, y: 410, w: 120, h: 24, label: 'SPAN-E' }
+      ],
+      puzzleNodes: [
+        { id: 'emitter-g4', type: 'emitter', x: 236, y: 564, angleDeg: 0, label: 'SRC-A' },
+        { id: 'splitter-g4-1', type: 'splitter', x: 454, y: 486, angleDeg: 45, label: 'BS-01' },
+        { id: 'mirror-g4-1', type: 'mirror', x: 640, y: 380, angleDeg: 135, label: 'M-01' },
+        { id: 'splitter-g4-2', type: 'splitter', x: 826, y: 486, angleDeg: 45, label: 'BS-02' },
+        { id: 'receiver-g4', type: 'receiver', x: 1036, y: 564, angleDeg: 180, label: 'DET-01' }
+      ],
+      guideLinks: [
+        ['emitter-g4', 'splitter-g4-1'],
+        ['splitter-g4-1', 'mirror-g4-1'],
+        ['mirror-g4-1', 'splitter-g4-2'],
+        ['splitter-g4-1', 'splitter-g4-2'],
+        ['splitter-g4-2', 'receiver-g4']
+      ],
+      // Three molten channels across lower and elevated branching paths.
+      channels: [
+        {
+          id: 'slag-channel-g4-w',
+          label: 'CH-01',
+          x: 280,
+          y: 590,
+          w: 112,
+          h: 22,
+          flowDir: 1,
+          phaseOffset: 0,
+          waveNumber: 1.0,
+          sourceA: { amplitude: 1, direction: 1, phase: 0, propagation: 1 },
+          sourceB: { amplitude: 1, direction: 1, phase: 0, propagation: 1 },
+          state: 'molten',
+          crustProgress: 0,
+          controllerNodeId: 'emitter-g4',
+          coolingTimer: {
+            enabled: true,
+            durationSec: 28,
+            warningSec: 8,
+            criticalSec: 4,
+            coolingSpeed: 0.78
+          }
+        },
+        {
+          id: 'slag-channel-g4-c',
+          label: 'CH-02',
+          x: 580,
+          y: 410,
+          w: 120,
+          h: 22,
+          flowDir: -1,
+          phaseOffset: 0,
+          waveNumber: 1.12,
+          sourceA: { amplitude: 1, direction: -1, phase: Math.PI * 0.5, propagation: 1 },
+          sourceB: { amplitude: 1, direction: -1, phase: 0, propagation: 1 },
+          state: 'molten',
+          crustProgress: 0,
+          controllerNodeId: 'mirror-g4-1',
+          coolingTimer: {
+            enabled: true,
+            durationSec: 26,
+            warningSec: 8,
+            criticalSec: 4,
+            coolingSpeed: 0.78
+          }
+        },
+        {
+          id: 'slag-channel-g4-e',
+          label: 'CH-03',
+          x: 888,
+          y: 590,
+          w: 112,
+          h: 22,
+          flowDir: 1,
+          phaseOffset: 0,
+          waveNumber: 1.06,
+          sourceA: { amplitude: 1, direction: 1, phase: Math.PI, propagation: 1 },
+          sourceB: { amplitude: 1, direction: 1, phase: 0, propagation: 1 },
+          state: 'molten',
+          crustProgress: 0,
+          controllerNodeId: 'splitter-g4-2',
+          coolingTimer: {
+            enabled: true,
+            durationSec: 24,
+            warningSec: 8,
+            criticalSec: 4,
+            coolingSpeed: 0.78
+          }
+        }
+      ],
+      waveSplitters: [
+        {
+          id: 'wave-splitter-g4-w',
+          label: 'WS-01',
+          channelId: 'slag-channel-g4-w',
+          positionIndex: 0,
+          positions: [
+            { x: 264, y: 556, flowDir: 1, phaseOffset: 0, modeLabel: 'FWD · 0°' },
+            { x: 312, y: 556, flowDir: -1, phaseOffset: Math.PI, modeLabel: 'REV · 180°' },
+            { x: 360, y: 556, flowDir: -1, phaseOffset: Math.PI * 0.5, modeLabel: 'REV · 90°' },
+            { x: 408, y: 556, flowDir: 1, phaseOffset: Math.PI * 1.5, modeLabel: 'FWD · 270°' }
+          ]
+        },
+        {
+          id: 'wave-splitter-g4-c',
+          label: 'WS-02',
+          channelId: 'slag-channel-g4-c',
+          positionIndex: 0,
+          positions: [
+            { x: 548, y: 374, flowDir: -1, phaseOffset: 0, modeLabel: 'REV · 0°' },
+            { x: 604, y: 374, flowDir: 1, phaseOffset: Math.PI * 0.5, modeLabel: 'FWD · 90°' },
+            { x: 660, y: 374, flowDir: 1, phaseOffset: Math.PI * 1.5, modeLabel: 'FWD · 270°' },
+            { x: 716, y: 374, flowDir: -1, phaseOffset: Math.PI, modeLabel: 'REV · 180°' }
+          ]
+        },
+        {
+          id: 'wave-splitter-g4-e',
+          label: 'WS-03',
+          channelId: 'slag-channel-g4-e',
+          positionIndex: 0,
+          positions: [
+            { x: 860, y: 556, flowDir: 1, phaseOffset: 0, modeLabel: 'FWD · 0°' },
+            { x: 906, y: 556, flowDir: -1, phaseOffset: Math.PI * 0.5, modeLabel: 'REV · 90°' },
+            { x: 952, y: 556, flowDir: 1, phaseOffset: Math.PI, modeLabel: 'FWD · 180°' },
+            { x: 998, y: 556, flowDir: -1, phaseOffset: 0, modeLabel: 'REV · 0°' }
+          ]
+        }
+      ],
+      puzzleRings: [
+        {
+          id: 'ring-g4-w',
+          label: 'RNG-W',
+          x: 420,
+          y: 468,
+          radius: 30,
+          teeth: 14,
+          direction: 1,
+          stepCount: 4,
+          phaseIndex: 0,
+          syncTargetIndex: 1,
+          linkedSplitterId: 'wave-splitter-g4-w',
+          channelId: 'slag-channel-g4-w',
+          coupledTo: [
+            { ringId: 'ring-g4-c', splitterId: 'wave-splitter-g4-c', stepDelta: 1 }
+          ]
+        },
+        {
+          id: 'ring-g4-c',
+          label: 'RNG-C',
+          x: 640,
+          y: 316,
+          radius: 32,
+          teeth: 16,
+          direction: -1,
+          stepCount: 4,
+          phaseIndex: 0,
+          syncTargetIndex: 2,
+          linkedSplitterId: 'wave-splitter-g4-c',
+          channelId: 'slag-channel-g4-c',
+          coupledTo: [
+            { ringId: 'ring-g4-e', splitterId: 'wave-splitter-g4-e', stepDelta: 1 }
+          ]
+        },
+        {
+          id: 'ring-g4-e',
+          label: 'RNG-E',
+          x: 860,
+          y: 468,
+          radius: 30,
+          teeth: 12,
+          direction: 1,
+          stepCount: 4,
+          phaseIndex: 0,
+          syncTargetIndex: 3,
+          linkedSplitterId: 'wave-splitter-g4-e',
+          channelId: 'slag-channel-g4-e',
+          coupledTo: [
+            { ringId: 'ring-g4-w', splitterId: 'wave-splitter-g4-w', stepDelta: 2 }
+          ]
+        }
+      ],
+      coupledGears: [
+        {
+          id: 'gear-g4-1',
+          x: 500,
+          y: 468,
+          size: 'large',
+          teeth: 10,
+          direction: -1,
+          ratio: 1.25,
+          driverRingId: 'ring-g4-w'
+        },
+        {
+          id: 'gear-g4-2',
+          x: 572,
+          y: 356,
+          size: 'medium',
+          teeth: 8,
+          direction: 1,
+          ratio: 1.65,
+          driverRingId: 'ring-g4-c'
+        },
+        {
+          id: 'gear-g4-3',
+          x: 708,
+          y: 356,
+          size: 'medium',
+          teeth: 8,
+          direction: -1,
+          ratio: 1.65,
+          driverRingId: 'ring-g4-c'
+        },
+        {
+          id: 'gear-g4-4',
+          x: 780,
+          y: 468,
+          size: 'small',
+          teeth: 6,
+          direction: 1,
+          ratio: 2.25,
+          driverRingId: 'ring-g4-e'
+        }
+      ],
+      puzzleConfig: {
+        mode: 'interference',
+        targetPhaseShift: Math.PI,
+        requiredDetectors: 3,
+        requireAllRingsSynced: true,
+        coolingSpeed: 0.78,
+        penaltySec: 3,
+        syncWindowSec: 9
+      }
     }
   ];
 
